@@ -1,0 +1,41 @@
+# ==============================================================================
+# Niko Party — وحدة systemd لتشغيل لوحة التحكم 24/7 على VPS بدون Docker (P5-2)
+# بديل مباشر لـ docker-compose على الخوادم العارية (bare-metal)
+# ==============================================================================
+#
+# خطوات التركيب:
+#   1) عدّل قيمة User= (وGroup=) إلى مستخدمك الفعلي على الخادم،
+#      وصحّح المسارات في WorkingDirectory= وExecStart= إن كانت مختلفة.
+#   2) انسخ الوحدة إلى مسار النظام:
+#        sudo cp deploy/niko-dashboard.service /etc/systemd/system/
+#   3) أعد تحميل تعريفات systemd ثم فعّل الخدمة لتعمل عند الإقلاع:
+#        sudo systemctl daemon-reload
+#        sudo systemctl enable --now niko-dashboard
+#   4) متابعة الحالة والسجلات اللحظية:
+#        systemctl status niko-dashboard
+#        journalctl -u niko-dashboard -f
+#
+# ==============================================================================
+
+[Unit]
+Description=Niko Party Dashboard (FastAPI + WebSocket) — 24/7 VPS Service
+After=network.target
+
+[Service]
+Type=simple
+User=<youruser>
+Group=<youruser>
+WorkingDirectory=/mnt/disk1TB/ni_project/ni_clean
+ExecStart=/mnt/disk1TB/ni_project/ni_clean/.venv/bin/python -m uvicorn src.api.main:app --host 0.0.0.0 --port 5050
+Restart=always
+RestartSec=5
+# الإخراج إلى journal حتى تُقرأ السجلات عبر journalctl -u niko-dashboard
+StandardOutput=journal
+StandardError=journal
+# تعزيز أمني بسيط (اختياري لكنه موصى به)
+NoNewPrivileges=true
+PrivateTmp=true
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

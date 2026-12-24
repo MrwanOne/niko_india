@@ -1,0 +1,398 @@
+/* ─── Phone Panels Container (Horizontal Snap Scrolling) ─── */
+.phone-panels-wrapper {
+  position: relative;
+  width: 100%;
+  margin: 1.5rem 0;
+}
+
+.phone-panels-container {
+  display: flex;
+  gap: 1.25rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  padding: 1rem 0.5rem 1.5rem 0.5rem;
+}
+
+.phone-panels-container::-webkit-scrollbar {
+  height: 8px;
+}
+
+.phone-panels-container::-webkit-scrollbar-track {
+  background: rgba(11, 15, 25, 0.6);
+  border-radius: 9999px;
+}
+
+.phone-panels-container::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.4);
+  border-radius: 9999px;
+}
+
+.phone-panels-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 130, 246, 0.7);
+}
+
+/* ─── Individual Phone Mockup Frame ─── */
+.phone-panel-card {
+  scroll-snap-align: start;
+  flex: 0 0 320px;
+  width: 320px;
+  background: var(--phone-bg);
+  border: 2px solid var(--phone-border);
+  border-radius: 26px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.phone-panel-card:hover {
+  border-color: rgba(59, 130, 246, 0.5);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 20px rgba(59, 130, 246, 0.2);
+}
+
+.phone-panel-card.active-mic {
+  border-color: #10B981;
+  box-shadow: 0 0 25px rgba(16, 185, 129, 0.35);
+}
+
+/* ─── Phone Hardware Notch / Top Bar ─── */
+.phone-notch-bar {
+  background: #080B14;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  user-select: none;
+}
+
+.phone-speaker-pill {
+  width: 50px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+}
+
+.phone-session-timer {
+  font-family: monospace;
+  font-weight: 700;
+  color: #60A5FA;
+  letter-spacing: 0.5px;
+}
+
+/* ─── Phone Header: Bot Profile & Balances ─── */
+.phone-bot-header {
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.5) 0%, rgba(13, 18, 31, 0.8) 100%);
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.phone-bot-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.phone-bot-avatar-wrap {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+}
+
+.phone-bot-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--primary);
+  background: #1E293B;
+}
+
+.phone-bot-status-dot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #10B981;
+  border: 2px solid var(--phone-bg);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
+}
+
+.phone-bot-info {
+  flex: 1;
+  overflow: hidden;
+}
+
+.phone-bot-name {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #FFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-bot-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.phone-bot-balances {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.phone-bot-balance-pill {
+  flex: 1;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 0.3rem 0.4rem;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.pill-gold { color: var(--gold); }
+.pill-beans { color: var(--beans); }
+
+/* ─── Phone Mini Seats Visualizer (Room Radar) ─── */
+.phone-mini-seats-section {
+  padding: 0.65rem 0.85rem;
+  background: rgba(0, 0, 0, 0.25);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.phone-mini-seats-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 0.45rem;
+}
+
+.phone-mini-seats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+}
+
+.phone-mini-seat-badge {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 0.25rem 0.2rem;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-mini-seat-badge.occupied {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #6EE7B7;
+}
+
+.phone-mini-seat-badge.is-me {
+  background: rgba(59, 130, 246, 0.25);
+  border-color: #3B82F6;
+  color: #93C5FD;
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.4);
+}
+
+/* ─── Phone Body: Independent Controls ─── */
+.phone-panel-body {
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex: 1;
+}
+
+/* Independent Mic Actions */
+.phone-mic-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.phone-mic-btn {
+  flex: 1;
+  padding: 0.4rem 0.5rem;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.phone-mic-btn-take {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: #93C5FD;
+}
+.phone-mic-btn-take:hover {
+  background: var(--primary);
+  color: #FFF;
+}
+
+.phone-mic-btn-leave {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #FCD34D;
+}
+.phone-mic-btn-leave:hover {
+  background: var(--warning);
+  color: #000;
+}
+
+/* Independent Gift Control */
+.phone-gift-section {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.phone-gift-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.phone-gift-select {
+  flex: 1;
+  background: rgba(11, 15, 25, 0.8);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  padding: 0.35rem 0.5rem;
+  color: var(--text-main);
+  font-size: 0.76rem;
+  outline: none;
+}
+
+.phone-multipliers-row {
+  display: flex;
+  gap: 0.25rem;
+  justify-content: space-between;
+}
+
+.phone-mult-pill {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  padding: 0.2rem 0;
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.phone-mult-pill:hover, .phone-mult-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #FFF;
+}
+
+.phone-gift-target-select {
+  width: 100%;
+  background: rgba(11, 15, 25, 0.8);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  padding: 0.35rem 0.5rem;
+  color: var(--text-main);
+  font-size: 0.76rem;
+  outline: none;
+}
+
+.phone-send-gift-btn {
+  width: 100%;
+  background: linear-gradient(135deg, #EC4899, #DB2777);
+  border: none;
+  border-radius: 8px;
+  padding: 0.45rem;
+  color: #FFF;
+  font-weight: 800;
+  font-size: 0.8rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.3);
+  transition: all 0.15s ease;
+}
+
+.phone-send-gift-btn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.phone-send-gift-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Independent Quick Chat */
+.phone-chat-bar {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: auto;
+}
+
+.phone-chat-input {
+  flex: 1;
+  background: rgba(11, 15, 25, 0.8);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.76rem;
+  color: var(--text-main);
+  outline: none;
+}
+
+.phone-chat-btn {
+  background: var(--primary);
+  border: none;
+  border-radius: 8px;
+  padding: 0.35rem 0.65rem;
+  color: #FFF;
+  font-size: 0.76rem;
+  cursor: pointer;
+  font-weight: 700;
+}

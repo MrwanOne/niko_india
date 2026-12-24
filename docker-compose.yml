@@ -1,0 +1,80 @@
+# ==============================================================================
+# Niko Party — docker-compose للنشر الدائم 24/7 على الـ VPS (P5-2)
+#
+# تشغيل اللوحة فقط:     docker compose up -d --build
+# تشغيل اللوحة + المنسق: docker compose --profile coordinator up -d --build
+# السجلات:               docker compose logs -f dashboard   (أو coordinator)
+# الإيقاف:               docker compose down
+# التحديث:               git pull && docker compose up -d --build
+#
+# الدليل الكامل: docs/deployment_vps.md
+# ==============================================================================
+
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: niko-dashboard:latest
+    container_name: niko-dashboard
+    ports:
+      - "5050:5050"
+    restart: unless-stopped
+    env_file:
+      # اختياري: يُحمَّل فقط إن وُجد ملف .env (يتطلب Docker Compose v2.24+).
+      # للإصدارات الأقدم: أنشئ .env أولاً ثم استبدل الكتلتين بـ:  - .env
+      - path: .env
+        required: false
+    volumes:
+      # ⚠️ يجب أن يوجد accounts.json كملف على المضيف قبل التشغيل (وإلا ينشئه
+      #   Docker كمجلد فيكسر التطبيق):
+      #     cp accounts.example.json accounts.json
+      - ./accounts.json:/app/accounts.json
+      - ./sessions:/app/sessions
+      - ./data:/app/data
+      - ./config:/app/config
+      - ./logs:/app/logs
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - "-c"
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5050/api/logs', timeout=4).status == 200 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    # ملاحظة: uvicorn يحتاج دعم websockets لنقطة النهاية اللحظية /ws/events —
+    # المكتبة مضمّنة أصلاً في requirements.txt (websockets>=12.0).
+
+  # ─── المنسق العام (Coordinator V4) — خدمة اختيارية للنشر الدائم 24/7 ────────
+  # الطريقة A: خدمة مستقلة تبقى حية حتى لو أعيد بناء/تشغيل لوحة التحكم.
+  # التشغيل:   docker compose --profile coordinator up -d
+  # سجلاتها:   docker compose logs -f coordinator
+  # ⚠️ قاعدة صارمة: لا تُشغِّل run_coordinator_v4.py محلياً بينما هذه الخدمة
+  #   تعمل — نفس الحسابات ستُحمَّل في عمليتين معاً (سلوك مكرر = مؤشر احتيال).
+  coordinator:
+    image: niko-dashboard:latest   # نفس الصورة — لا بناء إضافي
+    container_name: niko-coordinator
+    command: python run_coordinator_v4.py   # افتراضياً: جميع الحسابات المفعّلة
+    # docker stop يرسل SIGINT (بدل SIGTERM الافتراضي) ليمر عبر مسار
+    # KeyboardInterrupt الأنيق الموجود أصلاً في run_coordinator_v4.py
+    stop_signal: SIGINT
+    stop_grace_period: 15s
+    restart: unless-stopped
+    profiles: ["coordinator"]   # اختياري: docker compose up يشغّل اللوحة وحدها
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # جسر الأحداث اللحظية M2.4 — عبر DNS الخدمة الداخلية في شبكة Compose
+      NIKO_DASHBOARD__BRIDGE_ENABLED: "true"
+      NIKO_DASHBOARD__URL: "http://dashboard:5050/api/events/publish"
+    volumes:
+      # نفس الـ mounts المشتركة مع اللوحة (قاعدة SQLite في data/ بنمط WAL
+      # تدعم عمليتين على نفس المضيف بأمان)
+      - ./accounts.json:/app/accounts.json
+      - ./sessions:/app/sessions
+      - ./data:/app/data
+      - ./config:/app/config
+      - ./logs:/app/logs

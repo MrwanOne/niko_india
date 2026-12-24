@@ -1,0 +1,35 @@
+# ==============================================================================
+# Niko Party — استثناءات بناء صورة Docker (يُقرأ تلقائياً من docker build)
+# ==============================================================================
+
+# البيئة الافتراضية والملفات المؤقتة
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Git وملفات الوكيل (AI)
+.git/
+.gitignore
+.gitattributes
+.agents/
+
+# بيانات التشغيل — تُثبَّت كـ bind mounts من المضيف في docker-compose.yml
+logs/
+data/
+sessions/
+backup/
+backup_json/
+accounts.json
+closed_chat_rooms.json
+followed_anchors.json
+
+# الأسرار — لا تدخل الصورة إطلاقاً (تُحقن عبر env_file)
+.env
+
+# حزم APK الضخمة (~120MB) غير مطلوبة لتشغيل لوحة التحكم
+apk/
+
+# Node (إن وُجد)
+node_modules/

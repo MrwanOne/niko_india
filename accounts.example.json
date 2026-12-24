@@ -1,0 +1,43 @@
+{
+  "_comment": "نموذج توضيحي لهيكل حسابات Niko Party",
+  "_version": 2,
+  "_app": "com.niko.party",
+  "_api_base": "https://api.nikomeet.com/",
+  "accounts": {
+    "account_example": {
+      "enabled": true,
+      "label": "MyUser",
+      "credentials": {
+        "user_id": "YOUR_USER_ID_HERE",
+        "uid": 123456789,
+        "token": "YOUR_TOKEN_HERE",
+        "app_id": "7c23cbdd-ed9c-4c57-903c-0c5ac87d6277"
+      },
+      "profile": {
+        "nickname": "MyUser",
+        "head_img": "",
+        "role": "0",
+        "level": 1,
+        "charm_level": 0,
+        "rich_level": 0,
+        "country_code": "SA",
+        "sex": 1,
+        "display_id": 0
+      },
+      "device": {
+        "device_id": "0000000000000000",
+        "lang": "ar",
+        "sys_language": "ar",
+        "sys_country_code": "SA",
+        "sim_country_code": "sa",
+        "isp_country_code": ""
+      },
+      "session": {
+        "last_login": "",
+        "expires_at": null,
+        "room_id": "",
+        "notes": "Example Account"
+      }
+    }
+  }
+}

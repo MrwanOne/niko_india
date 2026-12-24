@@ -1,0 +1,63 @@
+# ════════════════════════════════════════════════════════════════════════════════
+# Niko Clean — نموذج إعدادات النظام (config.example.yaml)
+# ⚠️ هذا الملف في جذر المشروع يُبقى للتوافق القديم فقط.
+# النسخة المحدّثة والكاملة (مع proxies و fingerprint) موجودة في: config/config.example.yaml
+# انسخ config/config.example.yaml إلى config/settings.yaml وعدّل القيم حسب بيئتك
+# يدعم تجاوز أي قيمة عبر متغيرات البيئة بصيغة: NIKO_<SECTION>__<KEY>
+# ════════════════════════════════════════════════════════════════════════════════
+
+api:
+  base_url: "https://api.nikomeet.com/"
+  india_url: "https://api.nikoparty.com/"
+  timeout: 8.0
+  max_retries: 2
+  backoff_factor: 0.2
+  status_forcelist: [500, 502, 503, 504]
+  pool_connections: 25
+  pool_maxsize: 25
+  sleep_on_error_10054: 0.18
+  lobby_pages: 12
+  page_size: 20
+  page_size_packet_record: 10
+  page_size_friend: 50
+
+crypto:
+  public_key: "A9LAMhY/PHA9tcPC"
+  body_secret: "58df15b922e44225"
+  body_key: "62294dd9"
+  app_key: "12001401"
+  header_app_key: "vivalive"
+  rtc_type: "dubbo"
+  product_id: "310"
+  ar_app_id_pro: "7c23cbdd-ed9c-4c57-903c-0c5ac87d6277"
+  in_app_id_pro: "d11e50d1-a444-4d10-a215-e7e7bb25fda1"
+
+client:
+  simulate_human_enter_min: 0.3
+  simulate_human_enter_max: 0.55
+  simulate_human_after_enter_min: 0.25
+  simulate_human_after_enter_max: 0.45
+  min_gap: 0.075
+  jitter_pct: 0.20
+  submit_rain_default_clicks: 55
+  send_gift_type: 2
+  send_gift_price: 10
+  send_gift_goods_num: 1
+  event_type_take_mic: 2001
+  event_type_leave_mic: 2002
+
+coordinator:
+  lobby_pages: 12
+  lobby_page_size: 20
+  inspect_workers: 16
+  hop_min_gap: 25.0
+  hop_safety_margin: 8.0
+  hop_max_quick: 50.0
+  double_recv: true
+  double_attempts: 8
+  rain_min_clicks: 58
+  rain_max_clicks: 78
+  cond_skip: [3]
+  max_runtime_h: 8
+  rest_every_min: 90
+  rest_duration_min: 5

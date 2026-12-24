@@ -1,0 +1,88 @@
+# ==============================================================================
+# Niko India — Git Ignore Configuration (Strict Secrets & Sessions Isolation)
+# ==============================================================================
+
+# ─── 1. ملفات الجلسات وقواعد البيانات (Sessions & Databases) ──────────────────
+sessions/*
+!sessions/.gitkeep
+*.session
+session_*.json
+
+data/*
+!data/.gitkeep
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ─── 2. بيانات الحسابات والمفاتيح السرية والبروكسيات (Credentials & Secrets) ─
+accounts.json
+accounts.*.json
+accounts_*.json
+!accounts.example.json
+*.bak
+
+.env
+.env.*
+config/.env
+config/.env.*
+!.env.example
+!config/.env.example
+
+config/settings.local.yaml
+proxies.txt
+proxies.json
+*.pem
+*.key
+
+# ─── 3. النسخ الاحتياطية وملفات الحالة المؤقتة والسجلات (Runtime & Backups) ──
+backup/
+backup_json/
+closed_chat_rooms*.json
+followed_anchors*.json
+logs/*
+!logs/.gitkeep
+*.log
+*.pid
+*.tmp*
+
+# ─── 4. تقارير الشبكة وملفات الحالة وقت التشغيل (Network & Runtime JSONs) ───
+config/*.json
+*_report.json
+*_state.json
+*_cache.json
+*_probe*.json
+*network_probe_report*.json
+
+# ─── 5. مخرجات بايثون وبيئات العمل والاختبارات (Python & VirtualEnvs) ────────
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+ENV/
+scratch/
+
+# ─── 6. ملفات النظام ومحررات الأكواد (OS & IDE Artifacts) ───────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# ─── 7. ملفات الرفع والصور المرفوعة (Uploaded Media & Avatars) ────────────────
+static/uploads/*
+!static/uploads/**/.gitkeep
+!static/uploads/.gitkeep
+uploads/
+
+# ─── 8. استثناء صريح للملفات القالبية الآمنة (Safe-list) ─────────────────────
+!config/settings.yaml
+!config/config.example.yaml
+!config/.env.example
+!.env.example
+!accounts.example.json

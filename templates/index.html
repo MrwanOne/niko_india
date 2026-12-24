@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Niko Party — لوحة التحكم المركزية للبوتات</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <!-- Modular Stylesheets -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/rooms.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/phone-panel.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/contacts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/inbox.css') }}">
+
+  <!-- Chart.js للرسوم البيانية اللحظية -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- RongCloud Official IM Web SDK for Live Private Chat & Direct Messaging -->
+  <script src="https://cdn.ronghub.com/RongIMLib-5.9.5.prod.js"></script>
+</head>
+<body>
+
+  <!-- ─── Header ─── -->
+  <header class="app-header">
+    <div class="header-container">
+      <!-- Top Row: Logo & Live Status -->
+      <div class="header-top-row">
+        <div class="logo-area">
+          <div class="logo-icon">🎁</div>
+          <div class="logo-title">
+            <h1>Niko Party Control Hub</h1>
+            <p>لوحة التحكم المركزية لإدارة البوتات وتأكيد الحسابات</p>
+          </div>
+        </div>
+
+        <div class="header-top-status">
+          <div class="header-status-pill" id="header-ws-status">
+            <span class="status-indicator-dot online"></span>
+            <span id="header-ws-text">السيرفر متصل</span>
+          </div>
+          <div class="header-clock" id="header-live-clock">--:--:--</div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs (Dedicated full-width row with smooth horizontal scroll) -->
+      <div class="tabs-nav-wrapper">
+        <nav class="tabs-nav" id="main-tabs-nav">
+          <button class="tab-btn active" onclick="switchTab('bots')">
+            <span>🤖</span> البوتات والأرصدة
+          </button>
+          <button class="tab-btn" onclick="switchTab('profile')">
+            <span>👤</span> إدارة الحساب (أنا)
+          </button>
+          <button class="tab-btn" onclick="switchTab('moments')">
+            <span>📸</span> نشر ومشاركة منشور
+          </button>
+          <button class="tab-btn" onclick="switchTab('rooms')">
+            <span>🏠</span> دخول الغرف الصوتية
+          </button>
+          <button class="tab-btn" onclick="switchTab('chat')">
+            <span>💬</span> الدردشة والمحادثات
+            <span class="tab-unread-badge" id="chat-tab-badge">0</span>
+          </button>
+          <button class="tab-btn" onclick="switchTab('contacts')">
+            <span>📇</span> جهات الاتصال
+          </button>
+          <button class="tab-btn" onclick="switchTab('register')">
+            <span>📱</span> تسجيل حساب جديد
+          </button>
+          <button class="tab-btn" onclick="switchTab('runner')">
+            <span>⚡</span> تشغيل البوتات والمنسق
+          </button>
+          <button class="tab-btn" onclick="switchTab('extractor')">
+            <span>📲</span> استخراج التوكن ADB
+          </button>
+          <button class="tab-btn" onclick="switchTab('analytics')">
+            <span>📊</span> التحليلات وربح العملات
+          </button>
+          <button class="tab-btn" onclick="switchTab('fleet_health')">
+            <span>🏥</span> صحة الأسطول
+          </button>
+          <button class="tab-btn" onclick="switchTab('room_monitor')">
+            <span>📡</span> مراقبة الغرف اللحظية
+          </button>
+          <button class="tab-btn" onclick="switchTab('logs_explorer')">
+            <span>📜</span> مستكشف السجلات
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- ─── Main Content ─── -->
+  <main>
+
+    <!-- ─── Stat Banner ─── -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon icon-bots">🤖</div>
+        <div class="stat-info">
+          <div class="stat-label">إجمالي البوتات</div>
+          <div class="stat-value">
+            <span id="stat-total-bots">0</span>
+            <span class="stat-unit" id="stat-enabled-bots">(0 نشط)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon icon-gold">🪙</div>
+        <div class="stat-info">
+          <div class="stat-label">إجمالي الذهب</div>
+          <div class="stat-value">
+            <span id="stat-total-gold">0</span>
+            <span class="stat-unit">عملة</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon icon-beans">🫘</div>
+        <div class="stat-info">
+          <div class="stat-label">الماس / الفاصوليا</div>
+          <div class="stat-value">
+            <span id="stat-total-beans">0</span>
+            <span class="stat-unit">حبة</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon icon-status">⚡</div>
+        <div class="stat-info">
+          <div class="stat-label">حالة النظام</div>
+          <div class="stat-value" id="stat-proc-status" style="font-size: 1.05rem;">
+            خامل
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 1: BOTS & BALANCES                                                 -->
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-bots" class="tab-section active">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📋</span>
+            <span>قائمة الحسابات والأرصدة</span>
+          </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button class="btn btn-outline btn-sm" id="btn-open-bind-account" onclick="openBindAccountModal()" style="border-color: var(--primary); color: var(--primary); font-weight: 700;">
+              <span>➕</span> ربط / إضافة حساب بالـ ID
+            </button>
+            <button class="btn btn-primary btn-sm" id="btn-refresh-all" onclick="refreshAllBalances()">
+              <span>🔄</span> تحديث جميع الأرصدة
+            </button>
+          </div>
+        </div>
+
+        <div id="bots-loading" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+          <div class="spinner" style="width: 24px; height: 24px; border-width: 3px; margin-bottom: 0.5rem;"></div>
+          <div>جاري تحميل بيانات البوتات...</div>
+        </div>
+
+        <div id="bots-container" class="bots-grid" style="display: none;"></div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB: MY PROFILE & ACCOUNT MANAGEMENT (قسم أنا / حسابي)                   -->
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-profile" class="tab-section">
+      <!-- Top Account Selector Bar -->
+      <div class="profile-top-bar">
+        <div class="profile-selector-group">
+          <label for="profile-bot-select">🔘 الحساب المحدد للإدارة:</label>
+          <select id="profile-bot-select" onchange="loadBotProfile(this.value)">
+            <option value="">جاري تحميل الحسابات...</option>
+          </select>
+        </div>
+        <button id="profile-refresh-btn" class="btn btn-primary" onclick="loadBotProfile()">
+          <span>🔄</span> تحديث من السيرفر
+        </button>
+      </div>
+
+      <div class="profile-grid-container">
+        <!-- ── Left Side: Profile Card ── -->
+        <div class="profile-card">
+          <div class="profile-avatar-wrap">
+            <img id="profile-avatar-img" class="profile-avatar-img" src="https://video.takaglobals.com/apps/default/20230831/headimg_1.png" alt="Avatar">
+            <div id="profile-level-badge" class="profile-level-badge">Lv.1</div>
+            <div class="avatar-edit-trigger" onclick="openAvatarModal()" title="تغيير الصورة الشخصية">
+              📷
+            </div>
+          </div>
+
+          <div id="profile-nickname-badge" class="profile-nickname">—</div>
+          <div style="text-align: center; margin-bottom: 0.75rem;">
+            <span id="profile-app-badge" style="display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 700; background: rgba(59,130,246,0.15); color: #60A5FA; border: 1px solid rgba(59,130,246,0.3);">🎪 Niko Party</span>
+          </div>
+
+          <div class="profile-badges-row">
+            <div class="copyable-badge" onclick="copyProfileValue('profile-id-text', 'رقم المعرف ID ورمز الدعوة')" title="انقر لنسخ المعرف ورمز الدعوة">
+              <span>🏷️ ID / كود الدعوة:</span>
+              <span id="profile-id-text">—</span>
+              <span class="copy-icon">📋</span>
+            </div>
+            <div class="copyable-badge" style="cursor: default;" title="الجنس (ثابت ومحدد عند إنشاء الحساب)">
+              <span id="profile-gender-badge">👦 ذكر</span>
+            </div>
+          </div>
+
+          <div class="profile-stats-grid">
+            <div class="profile-stat-box">
+              <span class="stat-label">🪙 الذهب (Coins)</span>
+              <span id="profile-coins-val" class="stat-num stat-gold">0</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-label">🫘 الماس / فاصوليا</span>
+              <span id="profile-beans-val" class="stat-num stat-beans">0</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-label">👑 الثراء (Rich)</span>
+              <span id="profile-rich-val" class="stat-num">Lv.0</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-label">✨ الجاذبية (Charm)</span>
+              <span id="profile-charm-val" class="stat-num">Lv.0</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-label">👥 المتابعون</span>
+              <span id="profile-fans-val" class="stat-num">0</span>
+            </div>
+            <div class="profile-stat-box">
+              <span class="stat-label">🤝 المتابَعون</span>
+              <span id="profile-follows-val" class="stat-num">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Right Side: Main Panels ── -->
+        <div class="profile-main-panels">
+          <!-- Panel 1: Basic Profile Info & Edit -->
+          <div class="profile-panel-card">
+            <div class="profile-panel-header">
+              <div class="profile-panel-title">
+                <span>👤</span>
+                <span>البيانات الشخصية</span>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="openProfileEditModal()" style="display: flex; align-items: center; gap: 6px;">
+                <span>✏️</span> تعديل البيانات
+              </button>
+            </div>
+
+            <!-- Clean Summary View (Non-editable until clicking Edit) -->
+            <div class="profile-summary-view" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 0.5rem;">
+              <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 0.85rem 1rem;">
+                <div style="font-size: 0.8rem; color: #94A3B8; margin-bottom: 4px;">الاسم المستعار (Nickname)</div>
+                <div id="profile-view-nick" style="font-size: 1.05rem; font-weight: 700; color: #F8FAFC;">—</div>
+              </div>
+
+              <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 0.85rem 1rem;">
+                <div style="font-size: 0.8rem; color: #94A3B8; margin-bottom: 4px;">الجنس (Gender)</div>
+                <div id="profile-view-gender" style="font-size: 1.05rem; font-weight: 700; color: #F8FAFC;">👦 ذكر</div>
+              </div>
+
+              <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 0.85rem 1rem;">
+                <div style="font-size: 0.8rem; color: #94A3B8; margin-bottom: 4px;">الدولة (Country Code)</div>
+                <div id="profile-view-country" style="font-size: 1.05rem; font-weight: 700; color: #60A5FA;">—</div>
+              </div>
+
+              <div style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 0.85rem 1rem;">
+                <div style="font-size: 0.8rem; color: #94A3B8; margin-bottom: 4px;">الهاتف المرتبط (Phone)</div>
+                <div id="profile-view-phone" style="font-size: 0.95rem; font-weight: 700; color: #94A3B8;" dir="ltr">غير مرتبط</div>
+              </div>
+
+              <div style="grid-column: 1 / -1; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 0.85rem 1rem;">
+                <div style="font-size: 0.8rem; color: #94A3B8; margin-bottom: 4px;">السيرة الذاتية / النبذة (Bio)</div>
+                <div id="profile-view-bio" style="font-size: 0.9rem; color: #CBD5E1; line-height: 1.6;">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 2: Agency & Host Center Hub -->
+          <div class="profile-panel-card">
+            <div class="profile-panel-header">
+              <div class="profile-panel-title">
+                <span>🏢</span>
+                <span id="agency-panel-title">إدارة الوكالة ومركز المضيف</span>
+              </div>
+              <span id="profile-agency-badge" class="agency-tag unbound">○ غير منضم لوكالة</span>
+            </div>
+
+            <div id="profile-agency-status" style="margin-bottom: 1.25rem;">
+              جاري فحص حالة الوكالة...
+            </div>
+
+            <!-- Host Center (مركز المضيف الرسمي) - يظهر عندما يكون الحساب مرتبطاً أو مضيفاً -->
+            <div id="host-center-section" style="display: none; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 16px; padding: 1.25rem; margin-bottom: 1rem;">
+              <div style="font-weight: 800; color: #F59E0B; margin-bottom: 0.85rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span>🌟</span>
+                  <span>مركز المضيف الرسمي (Host Center)</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span id="host-badge-status" style="font-size: 0.78rem; padding: 2px 8px; border-radius: 8px; background: rgba(16,185,129,0.2); color: #10B981; border: 1px solid rgba(16,185,129,0.3);">
+                    ● معتمد ونشط
+                  </span>
+                  <button class="btn btn-outline btn-sm" onclick="openBindAgencyModal()" style="font-size: 0.75rem; padding: 2px 8px;">
+                    <span>✏️</span> تعديل الوكالة
+                  </button>
+                </div>
+              </div>
+              <div class="profile-stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: 0;">
+                <div class="profile-stat-box" style="background: rgba(0,0,0,0.3);">
+                  <span class="stat-label">🏢 الوكالة الحالية</span>
+                  <span id="host-agency-val" class="stat-num" style="font-size: 0.95rem; color: #60A5FA;">—</span>
+                </div>
+                <div class="profile-stat-box" style="background: rgba(0,0,0,0.3);">
+                  <span class="stat-label">🫘 رصيد دخل المضيف (فاصوليا)</span>
+                  <span id="host-beans-val" class="stat-num stat-beans">0</span>
+                </div>
+                <div class="profile-stat-box" style="background: rgba(0,0,0,0.3);">
+                  <span class="stat-label">📞 سعر الدقيقة (Coins/Min)</span>
+                  <span id="host-price-val" class="stat-num stat-gold">0</span>
+                </div>
+                <div class="profile-stat-box" style="background: rgba(0,0,0,0.3);">
+                  <span class="stat-label">👥 المعجبون والمتابعون</span>
+                  <span id="host-fans-val" class="stat-num">0</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Join Agency Section - يظهر فقط إذا كان الحساب غير مرتبط بوكالة نهائياً -->
+            <div id="agency-join-section" style="background: rgba(0,0,0,0.25); border: 1px dashed rgba(255,255,255,0.1); border-radius: 16px; padding: 1.25rem;">
+              <div style="font-weight: 800; color: #F8FAFC; margin-bottom: 0.85rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span>➕</span> الانضمام إلى وكالة جديدة
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="openBindAgencyModal()" style="font-size: 0.75rem; padding: 2px 8px;">
+                  <span>⚙️</span> تعيين يدوي مباشر
+                </button>
+              </div>
+
+              <div class="profile-form-grid" style="align-items: end;">
+                <div class="profile-form-group" style="grid-column: 1 / -1;">
+                  <label for="agency-id-input">رقم معرّف الوكيل أو صاحب الوكالة (مثال: 591842121):</label>
+                  <div style="display: flex; gap: 8px;">
+                    <input type="text" id="agency-id-input" placeholder="أدخل رقم ID للمستخدم/الوكيل..." style="flex: 1;">
+                    <button id="agency-check-btn" class="btn btn-secondary" onclick="checkAgencyBeforeApply()">
+                      <span>🔍</span> بحث عن الوكيل
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="agency-preview-box" style="display: none; margin-top: 1rem;"></div>
+
+              <div style="margin-top: 1rem; display: flex; justify-content: flex-end;">
+                <button id="agency-join-btn" class="btn btn-primary" onclick="submitJoinAgency()">
+                  <span>🚀</span> إرسال طلب الانضمام
+                </button>
+              </div>
+
+              <!-- بطاقة دعوة المضيف لإرسالها للوكيل -->
+              <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 14px; padding: 1rem; margin-top: 1.25rem;">
+                <div style="font-weight: 700; color: #60A5FA; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                  <span>📋 بطاقة دعوة المضيف (للربط المباشر من قِبل الوكيل)</span>
+                  <button class="btn btn-secondary btn-sm" onclick="copyFullHostInvite()" style="padding: 3px 10px; font-size: 0.8rem;">
+                    <span>📋</span> نسخ تفاصيل الربط لإرسالها للوكيل
+                  </button>
+                </div>
+                <p style="font-size: 0.82rem; color: #94A3B8; margin-bottom: 0.75rem;">
+                  يمكن لوكيلك ربط هذا الحساب مباشرة من لوحة إدارة الوكلاء باستخدام معرّف المضيف ورمز الدعوة:
+                </p>
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                  <div style="background: rgba(0,0,0,0.3); padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06); flex: 1; min-width: 140px;">
+                    <span style="font-size: 0.78rem; color: #94A3B8;">معرّف المضيف (ID): </span>
+                    <b id="host-invite-uid" style="color: #F8FAFC;">—</b>
+                  </div>
+                  <div style="background: rgba(0,0,0,0.3); padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06); flex: 1; min-width: 140px;">
+                    <span style="font-size: 0.78rem; color: #94A3B8;">رمز الدعوة: </span>
+                    <b id="host-invite-code" style="color: #F59E0B;">—</b>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB: MOMENTS & POSTS (نشر ومشاركة منشور)                                -->
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-moments" class="tab-section">
+      <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Header & Account Selector Bar -->
+        <div class="card" style="margin-bottom: 0;">
+          <div class="card-header" style="flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between;">
+            <div class="card-title">
+              <span>📸</span>
+              <span>نشر ومشاركة منشور (Moments)</span>
+              <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-muted); margin-right: 8px;">
+                مشاركة صور ومنشورات الحساب في الملف الشخصي وموجز التطبيق
+              </span>
+            </div>
+
+            <!-- Bot Switcher -->
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <label for="moments-bot-select" style="font-size: 0.85rem; color: #94A3B8; font-weight: 600;">الحساب الناشر:</label>
+              <select id="moments-bot-select" class="form-control" style="min-width: 200px; padding: 0.45rem 0.8rem; border-radius: 8px;" onchange="onMomentsBotChange()">
+                <option value="">جاري تحميل الحسابات...</option>
+              </select>
+              <button class="btn btn-secondary btn-sm" onclick="loadMomentsList()" title="تحديث قائمة المنشورات">
+                <span>🔄</span> تحديث المنشورات
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Content Grid: Create Post on Right, Feed on Left -->
+        <div style="display: grid; grid-template-columns: minmax(340px, 450px) 1fr; gap: 1.5rem; align-items: start;">
+          
+          <!-- Create Post Card -->
+          <div class="card" style="position: sticky; top: 1rem;">
+            <div class="card-header">
+              <div class="card-title" style="font-size: 1rem;">
+                <span>✍️</span>
+                <span>إنشاء منشور جديد</span>
+              </div>
+            </div>
+
+            <div style="padding: 1.25rem; display: flex; flex-direction: column; gap: 1.2rem;">
+              
+              <!-- Image Upload Zone -->
+              <div class="form-group">
+                <label class="form-label" style="display: flex; justify-content: space-between;">
+                  <span>صورة المنشور (إلزامية) <span style="color: #EF4444;">*</span></span>
+                  <span style="font-size: 0.75rem; color: #94A3B8;">JPG, PNG, WebP</span>
+                </label>
+                
+                <input type="file" id="moment-file-input" accept="image/jpeg,image/png,image/webp" style="display: none;">
+                
+                <!-- Dropzone Box -->
+                <div id="moment-drop-zone" onclick="document.getElementById('moment-file-input').click()" style="border: 2px dashed rgba(255, 255, 255, 0.15); border-radius: 12px; padding: 1.5rem 1rem; text-align: center; cursor: pointer; transition: all 0.2s; background: rgba(0, 0, 0, 0.2);">
+                  <div style="font-size: 2.2rem; margin-bottom: 0.4rem;">🖼️</div>
+                  <div style="font-weight: 600; font-size: 0.95rem; color: #E2E8F0;">انقر لاختيار صورة أو اسحبها إلى هنا</div>
+                  <div style="font-size: 0.75rem; color: #94A3B8; margin-top: 4px;">يشترط التطبيق إرفاق صورة واحدة على الأقل</div>
+                </div>
+
+                <!-- Image Preview Area -->
+                <div id="moment-preview-box" style="display: none; flex-direction: column; gap: 8px; margin-top: 10px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px;">
+                  <div style="position: relative; max-height: 220px; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #020617;">
+                    <img id="moment-preview-img" src="" style="width: 100%; max-height: 220px; object-fit: contain;">
+                    <button class="btn btn-danger btn-sm" onclick="removeMomentImage()" style="position: absolute; top: 8px; left: 8px; padding: 0.2rem 0.5rem; font-size: 0.75rem; border-radius: 6px;">
+                      ✕ إزالة الصورة
+                    </button>
+                  </div>
+                  <div id="moment-preview-meta" style="font-size: 0.75rem; color: #94A3B8; text-align: center;"></div>
+                </div>
+              </div>
+
+              <!-- Caption Textarea -->
+              <div class="form-group">
+                <label for="moment-content-input" class="form-label" style="display: flex; justify-content: space-between;">
+                  <span>نص المنشور / الوصف (اختياري)</span>
+                  <span style="font-size: 0.75rem; color: #94A3B8;">اختياري مع الصورة</span>
+                </label>
+                <textarea id="moment-content-input" rows="4" class="form-control" placeholder="اكتب نصاً أو تعليقاً على الصورة لمشاركته مع المتابعين..." style="width: 100%; resize: vertical; border-radius: 8px; padding: 0.75rem; font-family: inherit; font-size: 0.9rem;"></textarea>
+              </div>
+
+              <!-- App Rule Warning -->
+              <div id="moment-no-image-warning" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.8rem; color: #fbbf24; display: block; line-height: 1.4;">
+                ⚠️ <b>قاعدة السيرفر والتطبيق:</b> يجب اختيار صورة لنشر المنشور. السيرفر يرفض المنشورات النصية فقط (صورة فقط، أو صورة مع نص).
+              </div>
+
+              <!-- Publish Button -->
+              <button id="btn-publish-moment" class="btn btn-primary" onclick="publishMoment()" disabled style="padding: 0.75rem; font-size: 0.95rem; font-weight: 700; border-radius: 10px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                <span>🚀</span> نشر ومشاركة المنشور
+              </button>
+
+            </div>
+          </div>
+
+          <!-- Feed & Moments Archive Card -->
+          <div class="card">
+            <div class="card-header" style="justify-content: space-between; align-items: center;">
+              <div class="card-title" style="font-size: 1rem;">
+                <span>📋</span>
+                <span>سجل منشورات الحساب</span>
+              </div>
+              <span style="font-size: 0.8rem; color: var(--text-muted);">
+                المنشورات الحالية في خوادم Niko
+              </span>
+            </div>
+
+            <div style="padding: 1.25rem;">
+              <!-- Loading Indicator -->
+              <div id="moments-feed-loading" style="display: none; text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
+                <div style="font-size: 2rem; margin-bottom: 0.5rem; animation: pulse 1.5s infinite;">⏳</div>
+                <div>جاري جلب المنشورات من السيرفر...</div>
+              </div>
+
+              <!-- Feed Grid -->
+              <div id="moments-feed-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem;">
+                <!-- Filled dynamically by moments.js -->
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 2: REGISTER NEW ACCOUNT (QUICK & PHONE OTP)                        -->
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-register" class="tab-section">
+      <div class="register-container">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <span>👤</span>
+              <span>تسجيل وإنشاء حساب جديد</span>
+            </div>
+            <span style="font-size: 0.8rem; color: var(--text-muted);">
+              يتم حفظ الحساب تلقائياً في accounts.json وجلسات البوتات فورياً
+            </span>
+          </div>
+
+          <!-- Sub-Tabs Selector -->
+          <div class="subtabs-nav">
+            <button class="subtab-btn active" id="subtab-quick-btn" onclick="switchRegMode('quick')">
+              <span>⚡</span> تسجيل سريع / كزائر (فوري بنقرة واحدة)
+            </button>
+            <button class="subtab-btn" id="subtab-phone-btn" onclick="switchRegMode('phone')">
+              <span>📱</span> تسجيل برقم هاتف (SMS OTP)
+            </button>
+          </div>
+
+          <!-- Alert Notification Box (Shared) -->
+          <div id="reg-alert" class="status-alert">
+            <div id="reg-alert-icon" style="font-size: 1.25rem;"></div>
+            <div id="reg-alert-msg" style="flex: 1;"></div>
+          </div>
+
+          <!-- ─── OPTION 1: QUICK / GUEST REGISTRATION (DEFAULT) ─── -->
+          <div id="view-quick-reg">
+            <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.5rem;">
+              <h4 style="color: #60A5FA; font-size: 1.05rem; margin-bottom: 0.45rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>⚡</span> التسجيل السريع الرسمي (Quick Login - Type 7)
+              </h4>
+              <p style="font-size: 0.84rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 0.75rem;">
+                أسرع وأسهل طريقة لإنشاء بوتات Niko Party و Taka Lite! يتم إنشاء الحساب فورياً ورسمياً عبر API بدون الحاجة إلى أي رقم هاتف أو رسالة SMS، مع توليد بصمة جهاز كاملة ومستقلة وربطه بالتطبيق المختار.
+              </p>
+            </div>
+
+            <!-- Target App Selector (Niko Party vs Taka Lite) -->
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+              <label class="form-label" style="font-weight: 700; color: #F8FAFC; margin-bottom: 0.5rem;">📱 اختيار التطبيق المستهدف (Application):</label>
+              <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <label id="app-target-niko-label" class="app-target-card active" onclick="selectAppTarget('niko')" style="flex: 1; min-width: 170px; padding: 0.75rem 1rem; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; border: 1px solid #3B82F6; background: rgba(59, 130, 246, 0.12);">
+                  <input type="radio" name="quick-app-choice" value="niko" checked style="accent-color: #3B82F6;">
+                  <div>
+                    <div style="font-weight: 800; color: #60A5FA;">🎪 Niko Party</div>
+                    <div style="font-size: 0.75rem; color: #94A3B8;">com.niko.party (الافتراضي)</div>
+                  </div>
+                </label>
+                <label id="app-target-takalite-label" class="app-target-card" onclick="selectAppTarget('takalite')" style="flex: 1; min-width: 170px; padding: 0.75rem 1rem; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03);">
+                  <input type="radio" name="quick-app-choice" value="takalite" style="accent-color: #3B82F6;">
+                  <div>
+                    <div style="font-weight: 800; color: #F59E0B;">🌟 Taka Lite</div>
+                    <div style="font-size: 0.75rem; color: #94A3B8;">com.takalite.kyhwk</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+              <div class="form-group" style="flex: 1.2; min-width: 200px;">
+                <label class="form-label">اسم البوت التعريفي (اختياري - للتسمية التلقائية)</label>
+                <input type="text" id="quick-bot-name" class="form-control" placeholder="bot_X">
+              </div>
+
+              <div class="form-group" style="flex: 1.2; min-width: 200px;">
+                <label class="form-label">الاسم المستعار (اختياري - افتراضي عشوائي)</label>
+                <input type="text" id="quick-nickname" class="form-control" placeholder="مثال: البطل الصاعد">
+              </div>
+            </div>
+
+            <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+              <div class="form-group" style="flex: 1; min-width: 180px;">
+                <label class="form-label">الدولة والمنطقة الزمنية (Country):</label>
+                <select id="quick-country" class="form-control" style="background: rgba(11,15,25,0.9); border: 1px solid rgba(255,255,255,0.15); color: #F8FAFC; border-radius: 10px; padding: 0.65rem 1rem;">
+                  <option value="YE" selected>🇾🇪 اليمن (Yemen)</option>
+                  <option value="SA">🇸🇦 السعودية (Saudi Arabia)</option>
+                  <option value="EG">🇪🇬 مصر (Egypt)</option>
+                  <option value="AE">🇦🇪 الإمارات (UAE)</option>
+                  <option value="IQ">🇮🇶 العراق (Iraq)</option>
+                  <option value="KW">🇰🇼 الكويت (Kuwait)</option>
+                  <option value="JO">🇯🇴 الأردن (Jordan)</option>
+                  <option value="OM">🇴🇲 عُمان (Oman)</option>
+                  <option value="QA">🇶🇦 قطر (Qatar)</option>
+                  <option value="BH">🇧🇭 البحرين (Bahrain)</option>
+                  <option value="DZ">🇩🇿 الجزائر (Algeria)</option>
+                  <option value="MA">🇲🇦 المغرب (Morocco)</option>
+                </select>
+              </div>
+
+              <div class="form-group" style="flex: 1; min-width: 180px;">
+                <label class="form-label">اختيار الجنس (Gender)</label>
+                <div class="gender-selector-group">
+                  <label class="gender-radio-label active" id="quick-gender-male-label" onclick="selectGender('quick', 1)">
+                    <input type="radio" name="quick-gender" value="1" checked>
+                    <span>👦 ذكر</span>
+                  </label>
+                  <label class="gender-radio-label" id="quick-gender-female-label" onclick="selectGender('quick', 0)">
+                    <input type="radio" name="quick-gender" value="0">
+                    <span>👧 أنثى</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-group" style="flex: 0.8; min-width: 140px;">
+                <label class="form-label">تحديد العمر (سنوات)</label>
+                <input type="number" id="quick-age" class="form-control" value="22" min="18" max="70" placeholder="22">
+              </div>
+            </div>
+
+            <div style="margin-top: 1.5rem;">
+              <button class="btn btn-primary" id="btn-quick-reg" style="width: 100%; padding: 0.85rem; font-size: 1rem; font-weight: 700;" onclick="submitQuickRegister()">
+                <span>⚡</span> إنشاء حساب سريع الآن (بنقرة واحدة)
+              </button>
+            </div>
+
+            <!-- Success Summary Card (Quick) -->
+            <div id="quick-success-card" class="card" style="display: none; margin-top: 1.5rem; background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.3);">
+              <h4 style="color: #34D399; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>🎉</span> تم إنشاء الحساب بنجاح!
+              </h4>
+              <div style="font-size: 0.88rem; line-height: 1.8;">
+                <div>اسم البوت: <b id="qsucc-bot" style="color: var(--text-main);"></b></div>
+                <div>الاسم المستعار: <b id="qsucc-nick" style="color: var(--text-main);"></b></div>
+                <div>الرقم التعريفي (UID): <b id="qsucc-uid" style="color: var(--text-main);"></b></div>
+                <div>ملف الجلسة: <code id="qsucc-file" style="color: #60A5FA;"></code></div>
+              </div>
+              <div style="margin-top: 1rem;">
+                <button class="btn btn-outline btn-sm" onclick="resetQuickForm()">
+                  إنشاء حساب سريع آخر ➕
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ─── OPTION 2: PHONE REGISTRATION WITH SMS OTP ─── -->
+          <div id="view-phone-reg" style="display: none;">
+            <!-- Steps Indicator -->
+            <div class="steps-nav">
+              <div class="step-item active" id="step-nav-1">
+                <div class="step-bubble">1</div>
+                <div class="step-label">رقم الهاتف وإرسال الرمز</div>
+              </div>
+              <div class="step-item" id="step-nav-2">
+                <div class="step-bubble">2</div>
+                <div class="step-label">تأكيد الرمز وإنشاء البوت</div>
+              </div>
+            </div>
+
+            <!-- Step 1: Phone & Zone -->
+            <div id="step-1-form">
+              <div class="form-row">
+                <div class="form-group" style="flex: 1.2;">
+                  <label class="form-label">رمز الدولة</label>
+                  <select id="reg-zone" class="form-control" onchange="onZoneChange()">
+                    <option value="966">السعودية (+966)</option>
+                    <option value="20">مصر (+20)</option>
+                    <option value="964">العراق (+964)</option>
+                    <option value="971">الإمارات (+971)</option>
+                    <option value="965">الكويت (+965)</option>
+                    <option value="968">عُمان (+968)</option>
+                    <option value="974">قطر (+974)</option>
+                    <option value="973">البحرين (+973)</option>
+                    <option value="962">الأردن (+962)</option>
+                    <option value="961">لبنان (+961)</option>
+                    <option value="963">سوريا (+963)</option>
+                    <option value="967">اليمن (+967)</option>
+                    <option value="212">المغرب (+212)</option>
+                    <option value="213">الجزائر (+213)</option>
+                    <option value="216">تونس (+216)</option>
+                    <option value="218">ليبيا (+218)</option>
+                    <option value="249">السودان (+249)</option>
+                    <option value="90">تركيا (+90)</option>
+                    <option value="1">أمريكا / كندا (+1)</option>
+                    <option value="custom">رمز دولة مخصص...</option>
+                  </select>
+                </div>
+
+                <div class="form-group" id="custom-zone-group" style="flex: 0.8; display: none;">
+                  <label class="form-label">أدخل الرمز</label>
+                  <input type="text" id="reg-custom-zone" class="form-control" placeholder="مثلاً: 44">
+                </div>
+
+                <div class="form-group" style="flex: 2;">
+                  <label class="form-label">رقم الهاتف (بدون الصفر بالبداية)</label>
+                  <input type="tel" id="reg-phone" class="form-control" placeholder="5xxxxxxxx">
+                </div>
+              </div>
+
+              <div style="margin-top: 1rem;">
+                <button class="btn btn-primary" id="btn-send-otp" style="width: 100%; padding: 0.85rem;" onclick="submitSendOtp()">
+                  <span>📩</span> إرسال رمز التحقق OTP
+                </button>
+              </div>
+            </div>
+
+            <!-- Step 2: Enter OTP & Bot Name -->
+            <div id="step-2-form" style="display: none;">
+              <div class="form-group">
+                <label class="form-label">رمز التحقق المستلم (SMS Code / OTP)</label>
+                <input type="text" id="reg-otp" class="form-control" placeholder="4 أو 6 أرقام" style="font-size: 1.3rem; letter-spacing: 6px; text-align: center; font-weight: 800;">
+              </div>
+
+              <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1.2; min-width: 200px;">
+                  <label class="form-label">اسم البوت التعريفي (اختياري)</label>
+                  <input type="text" id="reg-bot-name" class="form-control" placeholder="bot_X">
+                </div>
+
+                <div class="form-group" style="flex: 1.2; min-width: 200px;">
+                  <label class="form-label">الاسم المستعار (اختياري)</label>
+                  <input type="text" id="phone-nickname" class="form-control" placeholder="مثال: البطل الصاعد">
+                </div>
+              </div>
+
+              <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                  <label class="form-label">اختيار الجنس (Gender)</label>
+                  <div class="gender-selector-group">
+                    <label class="gender-radio-label active" id="phone-gender-male-label" onclick="selectGender('phone', 1)">
+                      <input type="radio" name="phone-gender" value="1" checked>
+                      <span>👦 ذكر</span>
+                    </label>
+                    <label class="gender-radio-label" id="phone-gender-female-label" onclick="selectGender('phone', 0)">
+                      <input type="radio" name="phone-gender" value="0">
+                      <span>👧 أنثى</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="form-group" style="flex: 0.8; min-width: 140px;">
+                  <label class="form-label">تحديد العمر (سنوات)</label>
+                  <input type="number" id="phone-age" class="form-control" value="22" min="18" max="70" placeholder="22">
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
+                <button class="btn btn-outline" onclick="resetRegForm()">
+                  رجوع
+                </button>
+                <button class="btn btn-success" id="btn-verify-otp" style="flex: 1; padding: 0.85rem;" onclick="submitVerifyOtp()">
+                  <span>🔐</span> تأكيد الرمز وإنشاء الحساب
+                </button>
+              </div>
+            </div>
+
+            <!-- Success Card (Phone) -->
+            <div id="reg-success-card" class="card" style="display: none; margin-top: 1.5rem; background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.3);">
+              <h4 style="color: #34D399; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>🎉</span> تم التحقق بنجاح وحفظ الحساب!
+              </h4>
+              <div style="font-size: 0.88rem; line-height: 1.8;">
+                <div>اسم البوت: <b id="succ-bot" style="color: var(--text-main);"></b></div>
+                <div>الاسم المستعار: <b id="succ-nick" style="color: var(--text-main);"></b></div>
+                <div>الرقم التعريفي (UID): <b id="succ-uid" style="color: var(--text-main);"></b></div>
+                <div>ملف الجلسة: <code id="succ-file" style="color: #60A5FA;"></code></div>
+              </div>
+              <div style="margin-top: 1rem;">
+                <button class="btn btn-outline btn-sm" onclick="resetRegForm()">
+                  تسجيل رقم جديد ➕
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 3: RUNNER & LIVE LOGS                                              -->
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-runner" class="tab-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>⚡</span>
+            <span>مشغل البوتات ومتابعة السجلات الحية</span>
+          </div>
+          <div id="runner-badge" style="font-size: 0.82rem; padding: 0.25rem 0.65rem; border-radius: 6px; background: rgba(255,255,255,0.06);">
+            الحالة: متوقف
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+          <!-- Coordinator Launcher -->
+          <div style="background: rgba(11, 15, 25, 0.6); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem;">
+            <h4 style="margin-bottom: 0.5rem;">المنسق التلقائي العام</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+              مسح وتوزيع جميع الحسابات الممكّنة تلقائياً على الغرف الأكثر نشاطاً مع القفز الذكي.
+            </p>
+            <button class="btn btn-primary btn-sm" style="width: 100%;" onclick="startProcess('coordinator')">
+              <span>🚀</span> تشغيل المنسق العام
+            </button>
+          </div>
+
+          <!-- Lucky Bag Launcher -->
+          <div style="background: rgba(11, 15, 25, 0.6); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem;">
+            <h4 style="margin-bottom: 0.5rem;">بوت الحقائب لغرفة محددة</h4>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+              <input type="text" id="runner-room-id" class="form-control" placeholder="رقم الغرفة (مثلاً: 36997013)" style="padding: 0.45rem 0.75rem; font-size: 0.88rem;">
+            </div>
+            <button class="btn btn-success btn-sm" style="width: 100%;" onclick="startProcess('lucky_bag')">
+              <span>🎯</span> تشغيل على هذه الغرفة
+            </button>
+          </div>
+
+          <!-- Stop Control -->
+          <div style="background: rgba(11, 15, 25, 0.6); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <h4 style="margin-bottom: 0.5rem; color: var(--danger);">إيقاف العمليات</h4>
+              <p style="font-size: 0.8rem; color: var(--text-muted);">
+                إيقاف فوري للعملية الجارية في الخلفية بأمان.
+              </p>
+            </div>
+            <button class="btn btn-danger btn-sm" style="width: 100%;" onclick="stopProcess()">
+              <span>⏹</span> إيقاف التشغيل الجاري
+            </button>
+          </div>
+        </div>
+
+        <!-- Terminal Window -->
+        <div class="terminal-window">
+          <div class="terminal-bar">
+            <div class="terminal-dots">
+              <div class="dot dot-red"></div>
+              <div class="dot dot-yellow"></div>
+              <div class="dot dot-green"></div>
+            </div>
+            <div>سجل العمليات المباشر (Live Terminal Logs)</div>
+            <button class="btn btn-outline btn-sm" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="clearLogsUI()">
+              مسح الشاشة
+            </button>
+          </div>
+          <div class="terminal-body" id="terminal-logs">
+            <div class="terminal-line" style="color: var(--text-muted);">-- السجلات جاهزة --</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 4: ADB TOKEN EXTRACTOR                                             -->
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-extractor" class="tab-section">
+      <div class="card" style="max-width: 800px; margin: 0 auto; width: 100%;">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📲</span>
+            <span>استخراج التوكن والجلسة من الهاتف عبر ADB</span>
+          </div>
+        </div>
+
+        <p style="font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 1.25rem;">
+          قم بتوصيل هاتفك بالكمبيوتر عبر كابل USB وتأكد من تفعيل تصحيح أخطاء USB (USB Debugging)، وأنك مسجل الدخول في التطبيق. سيقوم السكربت بقراءة الجلسة وحفظ التوكن في accounts.json تلقائياً.
+        </p>
+
+        <div style="margin-bottom: 1.5rem;">
+          <button class="btn btn-primary" id="btn-extract-token" onclick="triggerTokenExtract()">
+            <span>🚀</span> بدء استخراج التوكن من الهاتف الآن
+          </button>
+        </div>
+
+        <div class="terminal-window">
+          <div class="terminal-bar">
+            <div>مخرجات أمر الاستخراج (ADB Output)</div>
+          </div>
+          <div class="terminal-body" id="extractor-output" style="min-height: 180px;">
+            <div class="terminal-line" style="color: var(--text-muted);">بانتظار بدء الاستخراج...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 5: ROOMS & PHONE PANELS (ROOM STATE MACHINE)                        -->
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-rooms" class="tab-section">
+      <div style="display: flex; flex-direction: column; gap: 1.5rem; max-width: 1300px; margin: 0 auto; width: 100%;">
+
+        <!-- ── Top Grid: Room Search & Found Room Details ── -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;" class="rooms-top-grid">
+
+          <!-- 1. Search Box Card -->
+          <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div class="card-title" style="margin-bottom: 0.75rem;">
+                <span>🔍</span>
+                <span>البحث عن غرفة صوتية</span>
+              </div>
+              <p style="font-size: 0.86rem; color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.6;">
+                أدخل رقم الغرفة (Room ID) أو معرّف المضيف للبحث عن الغرفة واستعراض بياناتها والموجودين بها قبل الدخول.
+              </p>
+
+              <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">رقم الغرفة أو معرّف العرض (Room ID / Display ID)</label>
+                <div style="display: flex; gap: 0.5rem;">
+                  <input type="text" id="room-search-query" class="form-control" placeholder="مثلاً: 10001 أو 593669329" onkeydown="if(event.key==='Enter') searchRoom()">
+                  <button class="btn btn-primary" id="btn-search-room" onclick="searchRoom()" style="white-space: nowrap;">
+                    <span>🔎</span> بحث
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label">كلمة مرور الغرفة (إن كانت مقفلة برقم سري)</label>
+                <input type="password" id="room-password-input" class="form-control" placeholder="اختياري — اتركها فارغة للغرف العامة">
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+              <button class="btn btn-secondary" onclick="loadPopularRooms()" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
+                <span>🔥</span> استعراض الغرف الشائعة
+              </button>
+              <button class="btn btn-secondary" onclick="clearRoomSearch()" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
+                <span>🧹</span> مسح
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Found Room Info Card -->
+          <div class="card" id="found-room-card" style="padding: 1.5rem;">
+            <div class="card-title" style="margin-bottom: 1rem;">
+              <span>🏠</span>
+              <span>معلومات الغرفة المستهدفة</span>
+            </div>
+
+            <!-- State 1: Placeholder View -->
+            <div id="room-placeholder-view" style="text-align: center; padding: 2.5rem 1rem; color: var(--text-muted);">
+              <div style="font-size: 3rem; margin-bottom: 0.5rem; opacity: 0.5;">📻</div>
+              <div style="font-size: 0.95rem; font-weight: 600;">لم يتم اختيار أو البحث عن غرفة بعد</div>
+              <div style="font-size: 0.82rem; margin-top: 0.25rem;">أدخل رقم الغرفة واضغط بحث، أو اختر من الغرف الشائعة.</div>
+            </div>
+
+            <!-- State 2: Details View -->
+            <div id="room-details-view" style="display: none;">
+              <div style="display: flex; gap: 1.25rem; align-items: center; margin-bottom: 1.25rem; background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 12px; border: 1px solid var(--border-color);">
+                <img id="room-cover-img" src="" alt="غلاف الغرفة" style="width: 76px; height: 76px; border-radius: 14px; object-fit: cover; border: 2px solid var(--primary); box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+                <div style="flex: 1; min-width: 0;">
+                  <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <div id="room-title-text" style="font-size: 1.15rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-main);">--</div>
+                    <span id="room-redpacket-badge" style="display:none; background: rgba(239, 68, 68, 0.2); color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 6px; font-size: 0.72rem; padding: 0.15rem 0.45rem; font-weight: 700;">🎁 حقيبة نشطة</span>
+                  </div>
+                  <div style="font-size: 0.85rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <span>المضيف: <b id="room-hostname-text" style="color: var(--text-main);">--</b></span>
+                    <span>•</span>
+                    <span>رقم الغرفة: <b id="room-id-text" style="color: var(--primary);">--</b></span>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 1rem; margin-top: 0.5rem; font-size: 0.82rem;">
+                    <span style="display: inline-flex; align-items: center; gap: 4px; color: #10B981; font-weight: 700;">
+                      <span style="width: 8px; height: 8px; border-radius: 50%; background: #10B981; display: inline-block;"></span>
+                      <span id="room-online-count">0</span> متواجد حالياً
+                    </span>
+                    <span id="room-locked-badge" style="display:none; color: var(--gold);">🔒 مقفلة برقم سري</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Announcement -->
+              <div id="room-announcement-box" style="display: none; background: rgba(11, 15, 25, 0.6); border: 1px dashed var(--border-color); border-radius: 8px; padding: 0.65rem 0.85rem; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 1rem; line-height: 1.5;">
+                <span style="color: var(--gold); font-weight: 700;">📢 الإعلان: </span>
+                <span id="room-announcement-text"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Popular Rooms Section (Collapsible/Dynamic) ── -->
+        <div class="card" id="popular-rooms-card" style="display: none; padding: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <div class="card-title" style="font-size: 1rem;">
+              <span>🔥</span>
+              <span>الغرف الشائعة والنشطة حالياً</span>
+            </div>
+            <button class="btn btn-secondary" onclick="document.getElementById('popular-rooms-card').style.display='none'" style="font-size: 0.75rem; padding: 0.2rem 0.5rem;">✕ إغلاق</button>
+          </div>
+          <div id="popular-rooms-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.85rem;">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <!-- ── Multi-Account Selection & Enter Controls Card ── -->
+        <div class="card" id="room-accounts-selector-card" style="display: none; padding: 1.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem;">
+            <div>
+              <div class="card-title">
+                <span>👥</span>
+                <span>تحديد الحسابات للدخول إلى الغرفة</span>
+              </div>
+              <p style="font-size: 0.84rem; color: var(--text-muted); margin-top: 0.25rem;">
+                حدد الحسابات التي ترغب بدخولها معاً إلى الغرفة المستهدفة في نفس الوقت.
+              </p>
+            </div>
+
+            <!-- Quick Selection Buttons -->
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <button class="btn btn-secondary" onclick="selectAllRoomAccounts(true)" style="font-size: 0.82rem; padding: 0.35rem 0.75rem;">
+                <span>✓</span> تحديد الكل
+              </button>
+              <button class="btn btn-secondary" onclick="selectAllRoomAccounts(false)" style="font-size: 0.82rem; padding: 0.35rem 0.75rem;">
+                <span>✗</span> إلغاء التحديد
+              </button>
+              <span id="room-selected-count-badge" style="background: rgba(59, 130, 246, 0.15); color: #3B82F6; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 8px; font-size: 0.8rem; font-weight: 700; padding: 0.35rem 0.65rem;">
+                المحدد: 0
+              </span>
+            </div>
+          </div>
+
+          <!-- Accounts Selection Grid -->
+          <div id="room-accounts-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.85rem; margin-bottom: 1.5rem;">
+            <!-- Rendered by JavaScript -->
+          </div>
+
+          <!-- Action Bar: Enter / Leave / Send Msg -->
+          <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; justify-content: space-between; background: rgba(11, 15, 25, 0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 1rem;">
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+              <button class="btn btn-success" id="btn-enter-room" onclick="enterTargetRoom()" style="font-size: 0.95rem; padding: 0.65rem 1.4rem; font-weight: 800; background: #10B981; border-color: #10B981;">
+                <span>🚪</span> دخول الحسابات المحددة للغرفة
+              </button>
+              <button class="btn btn-warning" id="btn-leave-room" onclick="leaveTargetRoom(false)" style="font-size: 0.9rem; padding: 0.65rem 1.1rem; font-weight: 700;">
+                <span>🚶</span> خروج الحسابات المحددة
+              </button>
+              <button class="btn btn-danger" id="btn-leave-all-rooms" onclick="leaveTargetRoom(true)" style="font-size: 0.88rem; padding: 0.65rem 1rem;">
+                <span>🛑</span> إخراج الجميع من كل الغرف
+              </button>
+            </div>
+
+            <!-- Quick Chat in Room -->
+            <div style="display: flex; gap: 0.5rem; flex: 1; max-width: 380px; min-width: 260px;">
+              <input type="text" id="room-quick-msg" class="form-control" placeholder="إرسال رسالة في شات الغرفة..." onkeydown="if(event.key==='Enter') sendRoomChat()">
+              <button class="btn btn-primary" onclick="sendRoomChat()" style="white-space: nowrap; font-size: 0.85rem;">
+                <span>💬</span> إرسال
+              </button>
+            </div>
+          </div>
+
+          <!-- Execution Feedback Card -->
+          <div id="room-results-box" style="display: none; margin-top: 1.25rem; background: rgba(18, 24, 38, 0.9); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.25rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+              <div style="font-weight: 800; font-size: 0.95rem; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
+                <span>📋</span>
+                <span id="room-results-title">نتائج دخول الحسابات</span>
+              </div>
+              <button class="btn btn-secondary" onclick="document.getElementById('room-results-box').style.display='none'" style="font-size: 0.75rem; padding: 0.2rem 0.5rem;">✕ إغلاق</button>
+            </div>
+            <div id="room-results-list" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 220px; overflow-y: auto;">
+              <!-- Results items -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <!-- STATE 3: IN_ROOM VIEW (Active Room Bar + Phone Panels System)       -->
+        <!-- ══════════════════════════════════════════════════════════════════ -->
+        <div id="room-view-inroom" style="display: none;">
+
+          <!-- Active Room Bar -->
+          <div class="active-room-bar" id="active-room-bar" style="margin-bottom: 1.5rem;">
+            <div class="active-room-info">
+              <img id="active-room-cover" class="active-room-cover" src="https://video.takaglobals.com/apps/default/20230831/headimg_4.png" alt="غلاف الغرفة">
+              <div class="active-room-details">
+                <h3 id="active-room-title">
+                  غرفة صوتية نشطة
+                  <span style="font-size: 0.75rem; background: rgba(16,185,129,0.2); color: #34D399; padding: 0.15rem 0.5rem; border-radius: 6px;">🟢 متصل</span>
+                </h3>
+                <div class="active-room-meta">
+                  <span>المضيف: <b id="active-room-host" style="color: #FFF;">--</b></span>
+                  <span>•</span>
+                  <span>رقم الغرفة: <b id="active-room-id" style="color: var(--primary);">--</b></span>
+                  <span>•</span>
+                  <span>المتواجدين: <b id="active-room-online" style="color: #10B981;">0</b></span>
+                  <span>•</span>
+                  <span>بوتاتك في الغرفة: <b id="active-room-bots-count" style="color: #60A5FA;">0</b></span>
+                </div>
+              </div>
+            </div>
+            <div style="display: flex; gap: 0.6rem; align-items: center;">
+              <button class="btn btn-warning btn-sm" onclick="leaveTargetRoom(false)">
+                <span>🚶</span> خروج من هذه الغرفة
+              </button>
+            </div>
+          </div>
+
+          <!-- ─── Phone Panels System Section ─── -->
+          <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem;">
+              <div>
+                <div class="card-title" style="font-size: 1.15rem;">
+                  <span>📱</span>
+                  <span>هواتف البوتات المتواجدة في الغرفة (Isolated Mobile Phone Panels)</span>
+                </div>
+                <p style="font-size: 0.84rem; color: var(--text-muted); margin-top: 0.25rem;">
+                  شاشة هاتف محاكاة مخصصة ومستقلة لكل بوت — رصيد مستقل، تحكم بالمايك، إرسال هدايا وشات خاص مع عزل كامل للحالة.
+                </p>
+              </div>
+
+              <!-- Batch Send Gifts Button -->
+              <button class="btn btn-primary" id="btn-batch-send-gifts" onclick="PanelManager.executeBatchMatrix(AppState.state.currentActiveRoom ? AppState.state.currentActiveRoom.roomId : '')" style="font-weight: 800; background: linear-gradient(135deg, #3B82F6, #8B5CF6); border: none;">
+                <span>⚡</span> تنفيذ قائمة الهدايا تسلسلياً بتأخير بشري
+              </button>
+            </div>
+
+            <!-- Phone Panels Horizontal Snap Container -->
+            <div class="phone-panels-wrapper">
+              <div class="phone-panels-container" id="phone-panels-container">
+                <!-- Dynamically rendered PhonePanel instances -->
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ── Section: Room Mic Seats (الميكروفونات والمقاعد الصوتية) ── -->
+        <div class="card" id="room-seats-card" style="display: none; padding: 1.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem;">
+            <div>
+              <div class="card-title">
+                <span>🎙️</span>
+                <span>الميكروفونات والمقاعد الصوتية (Room Mic Seats Hub)</span>
+              </div>
+              <p style="font-size: 0.84rem; color: var(--text-muted); margin-top: 0.25rem;">
+                استعراض حالة المقاعد الحالية في الغرفة، والصعود على المايك الفارغ أو النزول منه فورياً.
+              </p>
+            </div>
+
+            <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 0.4rem;">
+                <label style="font-size: 0.8rem; color: var(--text-muted);">الحساب:</label>
+                <select id="room-mic-bot-select" class="form-control" style="padding: 0.35rem 0.65rem; font-size: 0.82rem; width: auto; min-width: 140px;">
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+
+              <button class="btn btn-primary" id="btn-take-mic-auto" onclick="takeRoomMic(0)" style="font-size: 0.84rem; padding: 0.4rem 0.85rem; font-weight: 700;">
+                <span>🎤</span> صعود المايك المتاح
+              </button>
+              <button class="btn btn-warning" id="btn-leave-mic" onclick="leaveRoomMic(0)" style="font-size: 0.84rem; padding: 0.4rem 0.85rem; font-weight: 700;">
+                <span>🚪</span> النزول من المايك
+              </button>
+              <button class="btn btn-secondary" onclick="fetchRoomSeats()" style="font-size: 0.84rem; padding: 0.4rem 0.75rem;">
+                <span>🔄</span> تحديث المقاعد
+              </button>
+            </div>
+          </div>
+
+          <!-- Seats Grid Container -->
+          <div class="room-seats-grid" id="room-seats-container">
+            <div style="grid-column: 1/-1; text-align: center; padding: 2rem; color: var(--text-muted);">
+              يرجى البحث عن غرفة أو الدخول إليها أولاً لعرض المقاعد الصوتية.
+            </div>
+          </div>
+        </div>
+
+        <!-- ── Section: In-Room Gift Sending (إرسال الهدايا العامة في الغرفة) ── -->
+        <div class="card" id="room-gifts-panel-card" style="display: none; padding: 1.5rem;">
+          <div class="card-header" style="padding-bottom: 0.75rem; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.75rem;">
+            <div>
+              <div class="card-title" style="font-size: 1.05rem;">
+                <span>🎁</span>
+                <span>إرسال الهدايا في الغرفة (In-Room Gifts)</span>
+              </div>
+              <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.2rem;">
+                اختر المستلم (المضيف، أو الجالسين على المايك، أو معرّف مخصص) والهدية لإرسالها مباشرة داخل الغرفة.
+              </p>
+            </div>
+
+            <!-- Multipliers -->
+            <div style="display: flex; gap: 0.35rem; align-items: center;">
+              <span style="font-size: 0.8rem; color: var(--text-muted); margin-left: 0.5rem;">الكمية:</span>
+              <button class="gift-multiplier-btn active" onclick="setRoomGiftMultiplier(1, this)">1</button>
+              <button class="gift-multiplier-btn" onclick="setRoomGiftMultiplier(5, this)">5</button>
+              <button class="gift-multiplier-btn" onclick="setRoomGiftMultiplier(10, this)">10</button>
+              <button class="gift-multiplier-btn" onclick="setRoomGiftMultiplier(66, this)">66</button>
+              <button class="gift-multiplier-btn" onclick="setRoomGiftMultiplier(99, this)">99</button>
+              <button class="gift-multiplier-btn" onclick="setRoomGiftMultiplier(520, this)">520</button>
+            </div>
+          </div>
+
+          <!-- Controls: Sender & Recipient Pickers -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; background: rgba(255,255,255,0.02); padding: 1rem; border-radius: 12px; border: 1px solid var(--border-color);" class="rooms-top-grid">
+            <!-- 1. Sender Bot -->
+            <div>
+              <label class="form-label">الحساب المُرسل للهدية (Sender)</label>
+              <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <select id="room-gift-sender-bot" class="form-control" onchange="onRoomGiftSenderChange()">
+                  <!-- Populated dynamically -->
+                </select>
+                <span id="room-gift-bot-gold" style="font-size: 0.82rem; font-weight: 800; color: var(--gold); white-space: nowrap; background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); border-radius: 8px; padding: 0.45rem 0.65rem;">
+                  🪙 0
+                </span>
+              </div>
+            </div>
+
+            <!-- 2. Target Recipient In Room -->
+            <div>
+              <label class="form-label">المستلم في الغرفة (Recipient Target)</label>
+              <select id="room-gift-target-select" class="form-control" onchange="onRoomGiftTargetChange()">
+                <option value="host">👑 مضيف الغرفة (المذيع)</option>
+                <option value="custom">✍️ إدخال ID مخصص...</option>
+              </select>
+              <div id="room-gift-custom-id-box" style="display: none; margin-top: 0.5rem;">
+                <input type="text" id="room-gift-custom-uid" class="form-control" placeholder="أدخل رقم الـ UID المستهدف...">
+              </div>
+              <!-- Multi-Seat Checkbox Container -->
+              <div id="room-gift-multi-seats-box" style="display: none; margin-top: 0.65rem; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem;">
+                <div style="font-size: 0.8rem; font-weight: 700; color: var(--gold); margin-bottom: 0.4rem; display: flex; justify-content: space-between; align-items: center;">
+                  <span>🎙️ حدد المقاعد المراد إرسال الهدية لها:</span>
+                  <span id="room-gift-multi-count" style="color: var(--text-muted); font-size: 0.75rem;">(0 محدد)</span>
+                </div>
+                <div id="room-gift-multi-seats-list" style="display: flex; flex-direction: column; gap: 0.35rem; max-height: 140px; overflow-y: auto;">
+                  <!-- Checkboxes populated dynamically -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Reused Gifts Grid -->
+          <div class="gifts-catalog-grid" id="room-gifts-grid">
+            <div style="grid-column: 1/-1; text-align: center; padding: 1.5rem; color: var(--text-muted);">
+              جاري تحميل الهدايا...
+            </div>
+          </div>
+
+          <!-- Footer: Selection & Send Button -->
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 0.85rem; border-top: 1px solid var(--border-color); flex-wrap: wrap; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem;">
+              <span style="color: var(--text-muted);">الهدية المختارة:</span>
+              <span id="room-selected-gift-title" style="font-weight: 700; color: #FFF;">لم يتم الاختيار</span>
+              <span id="room-selected-gift-cost" style="color: var(--gold); font-weight: 800;">(0 عملة)</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+              <button class="btn btn-success" id="btn-send-room-gift" onclick="submitSendRoomGift()" style="padding: 0.55rem 1.6rem; font-weight: 800; background: #EC4899; border-color: #EC4899;">
+                <span>🎁</span> إرسال الهدية في الغرفة الآن
+              </button>
+              <button class="combo-send-btn" id="btn-room-combo" onclick="onRoomComboClick()" style="display: none;" title="انقر بسرعة لإرسال كومبو متتالي!">
+                <div class="combo-inner">
+                  <div class="combo-top">
+                    <span>🔥</span>
+                    <span>COMBO</span>
+                    <span class="combo-multiplier" id="room-combo-multiplier">×1</span>
+                  </div>
+                  <div class="combo-progress-track">
+                    <div class="combo-progress-bar" id="room-combo-bar"></div>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 6: CHAT & GIFTS HUB — المركز الموحد للدردشة والمحادثات والهدايا   -->
+    <!-- ══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-chat" class="tab-section" style="padding: 0.5rem 0 0 0;">
+      <!-- Hidden select for script backwards compatibility -->
+      <select id="chat-sender-bot" style="display: none;"></select>
+
+      <div class="chat-hub-layout" id="chat-hub-layout">
+
+        <!-- ─── Column 1: قائمة الحسابات النشطة ─── -->
+        <aside class="chat-bots-panel">
+          <div class="chat-panel-header">
+            <span>🤖</span>
+            <span>الحسابات</span>
+          </div>
+          <div class="chat-bots-list" id="chat-bots-list">
+            <div style="padding:1rem;color:var(--text-muted);font-size:0.8rem;text-align:center">
+              جارٍ التحميل...
+            </div>
+          </div>
+        </aside>
+
+        <!-- ─── Column 2: قائمة المحادثات والبحث ─── -->
+        <aside class="chat-convs-panel">
+          <div class="chat-panel-header">
+            <span>👥</span>
+            <span>المحادثات</span>
+          </div>
+
+          <!-- New Chat by UID & Filter -->
+          <div class="chat-new-conversation-box">
+            <div style="display: flex; gap: 0.4rem; margin-bottom: 0.45rem;">
+              <input type="text" id="chat-target-uid" class="form-control" placeholder="رقم UID (مثلاً: 12345678)" onkeydown="if(event.key==='Enter') searchTargetUser()">
+              <button class="btn btn-primary btn-sm" onclick="searchTargetUser()" id="btn-search-target" title="بحث وبدء محادثة">
+                <span>🔍</span>
+              </button>
+            </div>
+            <input type="text" id="chat-convs-filter" class="form-control" placeholder="🔍 تصفية المحادثات..." oninput="filterChatConversations(this.value)">
+          </div>
+
+          <div class="chat-convs-list" id="chat-convs-list">
+            <div style="padding:2rem 1rem;color:var(--text-muted);font-size:0.82rem;text-align:center;opacity:0.6">
+              اختر حساباً من القائمة
+            </div>
+          </div>
+        </aside>
+
+        <!-- ─── Column 3: شاشة المحادثة المتكاملة (الرسائل + الهدايا في نفس المكان) ─── -->
+        <main class="chat-thread-panel" id="chat-thread-panel">
+
+          <!-- Empty State (عند عدم اختيار أي شخص) -->
+          <div id="chat-target-empty" class="chat-empty-state">
+            <div class="empty-icon">💬</div>
+            <p style="font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem; font-size: 1.05rem;">مركز الدردشة وإرسال الهدايا المباشر</p>
+            <p style="font-size: 0.85rem; color: var(--text-muted); max-width: 440px; text-align: center; line-height: 1.6;">
+              اختر محادثة من القائمة أو أدخل رقم الحساب (UID) في الأعلى للبدء بالمحادثة وإرسال الهدايا والتحيات فوراً من نفس الشاشة!
+            </p>
+          </div>
+
+          <!-- Active Conversation Container -->
+          <div id="chat-target-profile" style="display: none; height: 100%; flex-direction: column;">
+
+            <!-- Thread Header: Target Profile + Active Bot Coins -->
+            <header class="chat-thread-header">
+              <div style="display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 0;">
+                <div id="target-avatar-container" class="target-avatar" style="width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;">👤</div>
+                <div style="min-width: 0; flex: 1;">
+                  <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                    <span class="target-nickname" id="target-name" style="font-size: 0.95rem; font-weight: 700;">اسم المستخدم</span>
+                    <span id="target-gender" style="font-size: 0.85rem;">🚻</span>
+                    <span class="badge-level" id="target-level" style="font-size: 0.7rem;">Lv.1</span>
+                    <span class="badge-uid" id="target-display-id" style="font-size: 0.72rem;">ID: ----</span>
+                    <span id="target-app-name" style="display: none;"></span>
+                  </div>
+                  <div style="font-size: 0.72rem; color: var(--text-muted); display: flex; gap: 0.75rem; align-items: center; margin-top: 0.15rem;">
+                    <span id="target-room-status" style="display:none; color: #10B981; font-weight: 600;">🟢 في الغرفة: <b id="target-room-id"></b></span>
+                    <span id="target-follow-badge" style="color: var(--text-muted);">غير متابع</span>
+                    <span id="chat-im-status-badge"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Top Actions & Bot Coin Pill -->
+              <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
+                <div class="chat-bot-gold-pill" title="رصيد الذهب المتوفر لدى البوت المحدد">
+                  <span style="font-size: 0.8rem;">🪙</span>
+                  <span id="chat-bot-gold" style="font-weight: 800; color: var(--gold); font-size: 0.85rem;">0</span>
+                </div>
+                <button class="btn btn-outline btn-sm local-contact-save-btn" id="btn-save-local-contact" onclick="openCurrentTargetContactForm()" title="حفظ جهة اتصال">
+                  <span>📇</span>
+                </button>
+                <button class="btn btn-outline btn-sm" id="btn-toggle-follow" onclick="toggleFollowTarget()" title="متابعة">
+                  <span>➕</span>
+                </button>
+              </div>
+            </header>
+
+            <!-- Dynamic Gender Compatibility Warning Bar -->
+            <div id="chat-gender-warning" style="display: none; background: rgba(245, 158, 11, 0.12); border-bottom: 1px solid rgba(245, 158, 11, 0.4); padding: 0.4rem 0.85rem; font-size: 0.78rem; color: #fbbf24; align-items: center; justify-content: space-between;">
+              <span id="chat-gender-warning-text">⚠️ تنبيه: الحساب المستهدف والبوت من نفس الجنس</span>
+              <button class="btn btn-warning btn-sm" id="btn-auto-switch-bot" style="font-size: 0.7rem; padding: 0.2rem 0.6rem;" onclick="autoSwitchToCompatibleBot()">تبديل تلقائي</button>
+            </div>
+
+            <!-- Messages Stream Area (Scrollable message history) -->
+            <div class="chat-messages-body" id="chat-messages-stream" style="flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
+              <div style="text-align: center; color: var(--text-muted); margin-top: 3rem; font-size: 0.85rem;">
+                👋 ابدأ بكتابة رسالة أو اختيار هدية لإرسالها فوراً!
+              </div>
+            </div>
+
+            <!-- Unified Interaction Footer (Messages & Gifts in the SAME place) -->
+            <div class="chat-unified-footer">
+
+              <!-- Action Strip: Say Hi, Toggle Gift Drawer, Clear -->
+              <div class="chat-actions-strip">
+                <div style="display: flex; gap: 0.4rem; align-items: center;">
+                  <button class="btn btn-primary btn-sm btn-gift-toggle" id="btn-toggle-gift-tray" onclick="toggleGiftDrawer()" title="فتح أو إغلاق قائمة الهدايا">
+                    <span>🎁</span> <span id="gift-toggle-text">إرسال هدية</span> <span id="gift-toggle-arrow">▼</span>
+                  </button>
+                </div>
+                <div>
+                  <button class="btn-icon-xs" onclick="clearChatMessages()" title="مسح شاشة المحادثة">🧹</button>
+                </div>
+              </div>
+
+              <!-- Inline Text Message Input Bar -->
+              <div class="chat-input-bar">
+                <input type="text" id="chat-input-text" class="form-control" placeholder="اكتب رسالتك هنا... (اضغط Enter للإرسال)" onkeydown="if(event.key==='Enter') sendChatMessage()">
+                <button class="btn btn-primary" id="btn-send-chat" onclick="sendChatMessage()" style="padding: 0.55rem 1.25rem; flex-shrink: 0;">
+                  <span>🚀</span> إرسال
+                </button>
+              </div>
+
+              <!-- Collapsible Inline Gift Drawer (مدمج أسفل المحادثة) -->
+              <div class="chat-gift-drawer" id="chat-gift-drawer" style="display: none;">
+                <div class="gift-drawer-header">
+                  <div style="display: flex; align-items: center; gap: 0.35rem;">
+                    <span style="font-size: 0.8rem; color: var(--text-muted); margin-left: 0.35rem;">الكمية:</span>
+                    <button class="gift-multiplier-btn active" onclick="setGiftMultiplier(1, this)">1</button>
+                    <button class="gift-multiplier-btn" onclick="setGiftMultiplier(5, this)">5</button>
+                    <button class="gift-multiplier-btn" onclick="setGiftMultiplier(10, this)">10</button>
+                    <button class="gift-multiplier-btn" onclick="setGiftMultiplier(66, this)">66</button>
+                    <button class="gift-multiplier-btn" onclick="setGiftMultiplier(99, this)">99</button>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem;">
+                    <span style="color: var(--text-muted);">الهدية:</span>
+                    <span id="selected-gift-title" style="font-weight: 700; color: #FFF;">لم يتم الاختيار</span>
+                    <span id="selected-gift-cost" style="color: var(--gold); font-weight: 800;">(0 عملة)</span>
+                  </div>
+                </div>
+
+                <!-- Gifts Catalog Grid -->
+                <div class="gifts-catalog-grid" id="gifts-grid">
+                  <div style="grid-column: 1/-1; text-align: center; padding: 1.5rem; color: var(--text-muted);">
+                    جاري تحميل الهدايا...
+                  </div>
+                </div>
+
+                <!-- Gift Actions: Send Now & COMBO -->
+                <div class="gift-drawer-actions">
+                  <button class="btn btn-success" id="btn-send-gift" onclick="submitSendGift()" style="padding: 0.5rem 1.4rem;">
+                    <span>🎁</span> إرسال الهدية الآن
+                  </button>
+                  <button class="combo-send-btn" id="btn-chat-combo" onclick="onChatComboClick()" style="display: none;" title="انقر بسرعة لإرسال كومبو متتالي!">
+                    <div class="combo-inner">
+                      <div class="combo-top">
+                        <span>🔥</span>
+                        <span>COMBO</span>
+                        <span class="combo-multiplier" id="chat-combo-multiplier">×1</span>
+                      </div>
+                      <div class="combo-progress-track">
+                        <div class="combo-progress-bar" id="chat-combo-bar"></div>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </main>
+
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB: LOCAL CONTACTS (دفتر جهات الاتصال المحلي)                         -->
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-contacts" class="tab-section">
+      <div class="contacts-intro">
+        <div class="contacts-intro-copy">
+          <span class="contacts-eyebrow">دفتر محلي • مشترك بين جميع البوتات</span>
+          <h2>جهات الاتصال</h2>
+          <p>احفظ أرقام الحسابات وأسماء محلية وملاحظات لا تغادر هذا الخادم.</p>
+        </div>
+        <div class="contacts-total" aria-label="عدد جهات الاتصال">
+          <strong id="contacts-count">0</strong>
+          <span>جهة اتصال</span>
+        </div>
+      </div>
+
+      <div class="contacts-toolbar card">
+        <div class="contacts-search-box">
+          <span class="contacts-search-icon" aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            id="contacts-search"
+            class="form-control"
+            placeholder="ابحث بالاسم أو رقم الحساب أو الملاحظة..."
+            autocomplete="off"
+            oninput="filterLocalContacts()"
+          >
+        </div>
+        <div class="contacts-toolbar-meta" id="contacts-results-label">كل جهات الاتصال</div>
+        <button class="btn btn-primary contacts-add-button" onclick="openLocalContactModal()">
+          <span>＋</span> إضافة جهة اتصال
+        </button>
+      </div>
+
+      <div id="contacts-grid" class="contacts-grid" aria-live="polite" aria-busy="true">
+        <div class="contacts-loading">
+          <div class="spinner"></div>
+          <span>جاري فتح دفتر جهات الاتصال...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 7: ANALYTICS / COIN FLOW                                          -->
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-analytics" class="tab-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📊</span>
+            <span>التحليلات وربح العملات (Coin Flow Analytics)</span>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+          <div class="chart-card">
+            <canvas id="chartCoinsPerHour"></canvas>
+          </div>
+          <div class="chart-card">
+            <canvas id="chartBotROI"></canvas>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+          <div class="chart-card">
+            <canvas id="chartRoomEarnings"></canvas>
+          </div>
+          <div class="chart-card">
+            <canvas id="chartDoubleRecv"></canvas>
+          </div>
+        </div>
+
+        <div id="analytics-insights" style="margin-top: 2rem; padding: 1.5rem; background: rgba(11, 15, 25, 0.6); border: 1px solid var(--border-color); border-radius: 12px;">
+          <div style="font-weight: 800; color: var(--text-main); margin-bottom: 1rem;">💡 رؤى واقتراحات لتحسين الربح</div>
+          <div id="insights-list" style="font-size: 0.88rem; line-height: 1.8; color: var(--text-muted);">
+            <!-- يتم تعبئتها عبر WebSocket -->
+            <div style="color: var(--text-muted);">في انتظار البيانات اللحظية...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 8: FLEET HEALTH                                                   -->
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-fleet_health" class="tab-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>🏥</span>
+            <span>صحة الأسطول (Fleet Health Monitor)</span>
+          </div>
+        </div>
+
+        <div id="fleet-health-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;">
+          <!-- يتم تعبئة بطاقات البوتات عبر WebSocket -->
+          <div style="grid-column: 1/-1; text-align: center; padding: 3rem; color: var(--text-muted);">
+            في انتظار بيانات الأسطول عبر WebSocket...
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 9: ROOM MONITOR                                                   -->
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-room_monitor" class="tab-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📡</span>
+            <span>مراقبة الغرف اللحظية (Room Monitor)</span>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 1.5rem;">
+          <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+            <div class="stat-card-mini">
+              <div class="mini-value" id="rm-active-rooms">0</div>
+              <div class="mini-label">غرف نشطة</div>
+            </div>
+            <div class="stat-card-mini">
+              <div class="mini-value" id="rm-pockets-detected">0</div>
+              <div class="mini-label">حقائب اكتُشفت</div>
+            </div>
+            <div class="stat-card-mini">
+              <div class="mini-value" id="rm-rain-events">0</div>
+              <div class="mini-label">أحداث مطر</div>
+            </div>
+            <div class="stat-card-mini">
+              <div class="mini-value" id="rm-socket-events">0</div>
+              <div class="mini-label">أحداث سوكت</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="room-events-list" style="max-height: 500px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 12px; background: rgba(0,0,0,0.4); font-family: monospace; font-size: 0.8rem;">
+          <div style="padding: 1rem; color: var(--text-muted);">في انتظار أحداث السوكت اللحظية...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <!-- TAB 10: LOGS EXPLORER                                                 -->
+    <!-- ═══════════════════════════════════════════════════════════════════════ -->
+    <section id="tab-logs_explorer" class="tab-section">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📜</span>
+            <span>مستكشف السجلات (Logs Explorer)</span>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="text" id="logs-search" class="form-control" placeholder="بحث في السجلات..." style="width: 280px;">
+            <select id="logs-level" class="form-control" style="width: 140px;">
+              <option value="">كل المستويات</option>
+              <option value="INFO">INFO</option>
+              <option value="WARNING">WARNING</option>
+              <option value="ERROR">ERROR</option>
+              <option value="DEBUG">DEBUG</option>
+            </select>
+            <button class="btn btn-outline btn-sm" onclick="refreshLogs()">تحديث</button>
+          </div>
+        </div>
+
+        <div id="logs-list" style="max-height: 600px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 12px; background: #0a0a0a; font-family: 'Cairo', monospace; font-size: 0.75rem; padding: 1rem;">
+          <div style="color: var(--text-muted);">في انتظار السجلات عبر WebSocket...</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ─── Footer ─── -->
+  <footer>
+    Niko Party Clean Control Hub &copy; 2026 — لوحة التحكم المقسمة مع نظام الهواتف المعزولة
+  </footer>
+
+  <!-- Fast Toast Notification Container (Non-blocking) -->
+  <div id="fast-toast-box" class="fast-toast">
+    <span id="fast-toast-icon" style="font-size: 1.2rem;">🎁</span>
+    <span id="fast-toast-msg">تمت العملية بنجاح</span>
+  </div>
+
+  <!-- ─── Avatar Picker Modal ─── -->
+  <div id="avatar-modal" class="avatar-modal-overlay">
+    <div class="avatar-modal-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem;">
+        <h3 style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #F8FAFC; display: flex; align-items: center; gap: 8px;">
+          <span>🖼️</span> اختيار الصورة الشخصية (الأفتار)
+        </h3>
+        <button class="btn btn-secondary" onclick="closeAvatarModal()" style="padding: 4px 10px; font-size: 1rem; border-radius: 8px;">✕</button>
+      </div>
+
+      <div style="font-size: 0.85rem; color: #94A3B8;">
+        اختر أحد الأفتارات الرسمية لتطبيق نايسو، أو أدخل رابط صورة خارجي مخصص:
+      </div>
+
+      <div id="avatar-presets-grid" class="avatar-presets-grid"></div>
+
+      <!-- Direct Image Upload from Device/Gallery -->
+      <div style="background: rgba(59, 130, 246, 0.08); border: 1px dashed rgba(59, 130, 246, 0.35); border-radius: 14px; padding: 1rem; text-align: center; margin-top: 0.5rem;">
+        <div style="font-weight: 800; color: #60A5FA; font-size: 0.95rem; margin-bottom: 4px;">
+          📁 رفع صورة من المعرض أو الكمبيوتر
+        </div>
+        <div style="font-size: 0.8rem; color: #94A3B8; margin-bottom: 8px;">
+          يدعم صور JPG, PNG, WebP (يتم حفظها وتعيينها للحساب فورياً)
+        </div>
+        <input type="file" id="avatar-file-input" accept="image/png, image/jpeg, image/webp" style="display: none;" onchange="handleAvatarFileSelect(event)">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('avatar-file-input').click()" style="display: inline-flex; align-items: center; gap: 8px;">
+          <span>📤</span> اختيار ملف من الجهاز
+        </button>
+        <div id="avatar-upload-status" style="margin-top: 8px; font-size: 0.85rem; display: none;"></div>
+      </div>
+
+      <div style="margin-top: 0.5rem;">
+        <label for="custom-avatar-url" style="display: block; font-size: 0.85rem; font-weight: 700; color: #CBD5E1; margin-bottom: 6px;">
+          أو أدخل رابط صورة مخصص (Direct Image URL):
+        </label>
+        <input type="text" id="custom-avatar-url" placeholder="https://..." style="width: 100%; background: rgba(11,15,25,0.8); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 0.65rem 1rem; color: #F8FAFC; font-size: 0.9rem;" dir="ltr">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+        <button class="btn btn-secondary" onclick="closeAvatarModal()">إلغاء</button>
+        <button id="avatar-apply-btn" class="btn btn-primary" onclick="applyChosenAvatar()">
+          <span>✓</span> تعيين كصورة للحساب
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Local Contact Modal (إضافة/تعديل جهة اتصال) ─── -->
+  <div id="local-contact-modal" class="contact-modal-overlay" aria-hidden="true">
+    <div class="contact-modal-card" role="dialog" aria-modal="true" aria-labelledby="local-contact-modal-title">
+      <div class="contact-modal-header">
+        <div>
+          <span class="contact-modal-kicker">دفتر جهات الاتصال المحلي</span>
+          <h3 id="local-contact-modal-title">إضافة جهة اتصال</h3>
+        </div>
+        <button class="contact-modal-close" type="button" onclick="closeLocalContactModal()" aria-label="إغلاق">✕</button>
+      </div>
+
+      <form id="local-contact-form" onsubmit="submitLocalContact(event)">
+        <div id="contact-source-preview" class="contact-source-preview" style="display: none;">
+          <span>الاسم في التطبيق</span>
+          <strong id="contact-source-name">—</strong>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="contact-account-uid">رقم الحساب / UID</label>
+          <input
+            type="text"
+            id="contact-account-uid"
+            class="form-control contact-uid-input"
+            inputmode="numeric"
+            pattern="[0-9]+"
+            maxlength="32"
+            placeholder="مثال: 12345678"
+            autocomplete="off"
+            required
+          >
+          <small class="contact-field-help">أدخل الرقم الظاهر في التطبيق؛ لا يمكن تكراره داخل نفس المنصة.</small>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="contact-local-name">الاسم المحلي</label>
+          <input
+            type="text"
+            id="contact-local-name"
+            class="form-control"
+            maxlength="80"
+            placeholder="مثال: صديقي أحمد"
+            autocomplete="off"
+          >
+          <small class="contact-field-help">يظهر بدلاً من اسم التطبيق داخل لوحة التحكم، ولا يغيّره على السيرفر.</small>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="contact-note">ملاحظة</label>
+          <textarea
+            id="contact-note"
+            class="form-control contact-note-input"
+            maxlength="500"
+            rows="4"
+            placeholder="مثال: يفضّل التواصل مساءً..."
+          ></textarea>
+        </div>
+
+        <div class="contact-modal-actions">
+          <button class="btn btn-secondary" type="button" onclick="closeLocalContactModal()">إلغاء</button>
+          <button class="btn btn-primary" type="submit" id="contact-save-button">
+            <span>💾</span> حفظ جهة الاتصال
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ─── Profile Edit Modal (نافذة تعديل البيانات) ─── -->
+  <div id="profile-edit-modal" class="avatar-modal-overlay">
+    <div class="avatar-modal-card" style="max-width: 520px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+        <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #F8FAFC; display: flex; align-items: center; gap: 8px;">
+          <span>✏️</span> تعديل البيانات الشخصية
+        </h3>
+        <button class="btn btn-secondary" onclick="closeProfileEditModal()" style="padding: 4px 10px; font-size: 1rem; border-radius: 8px;">✕</button>
+      </div>
+
+      <div class="profile-form-grid" style="grid-template-columns: 1fr; gap: 1rem; margin-top: 0.5rem;">
+        <div class="profile-form-group">
+          <label for="profile-input-nick">الاسم المستعار (Nickname):</label>
+          <input type="text" id="profile-input-nick" placeholder="أدخل اسم الحساب">
+        </div>
+
+        <div class="profile-form-group">
+          <label for="profile-input-country">رمز الدولة (Country Code):</label>
+          <input type="text" id="profile-input-country" placeholder="YE, SA, EG, AE...">
+        </div>
+
+        <div class="profile-form-group">
+          <label for="profile-input-bio">السيرة الذاتية / النبذة (Bio):</label>
+          <textarea id="profile-input-bio" rows="3" placeholder="أدخل النبذة الشخصية للحساب..."></textarea>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+        <button class="btn btn-secondary" onclick="closeProfileEditModal()">إلغاء</button>
+        <button id="btn-sync-nicknames" class="btn btn-secondary" onclick="syncNicknames()">
+          🔄 مزامنة الأسماء من السيرفر
+        </button>
+        <button id="profile-save-btn" class="btn btn-primary" onclick="saveProfileBasicInfo()">
+          <span>💾</span> حفظ التعديلات
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Direct Agency Binding Modal (تعديل/ربط الوكالة المباشر) ─── -->
+  <div id="agency-bind-modal" class="avatar-modal-overlay">
+    <div class="avatar-modal-card" style="max-width: 500px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+        <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #F8FAFC; display: flex; align-items: center; gap: 8px;">
+          <span>🏢</span> تعديل وتعيين الوكالة
+        </h3>
+        <button class="btn btn-secondary" onclick="closeBindAgencyModal()" style="padding: 4px 10px; font-size: 1rem; border-radius: 8px;">✕</button>
+      </div>
+
+      <div style="font-size: 0.85rem; color: #94A3B8; margin-top: 0.25rem;">
+        يمكنك تعيين معرّف واسم الوكالة لحفظها في جلسة البوت وقاعدة البيانات:
+      </div>
+
+      <div class="profile-form-grid" style="grid-template-columns: 1fr; gap: 1rem; margin-top: 0.5rem;">
+        <div class="profile-form-group">
+          <label for="agency-bind-id-input">معرّف الوكالة (Agency ID):</label>
+          <input type="text" id="agency-bind-id-input" placeholder="مثال: 591842121 أو 889901">
+        </div>
+
+        <div class="profile-form-group">
+          <label for="agency-bind-name-input">اسم الوكالة (Agency Name):</label>
+          <input type="text" id="agency-bind-name-input" placeholder="مثال: وكالة النجوم">
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+        <button class="btn btn-secondary" onclick="closeBindAgencyModal()">إلغاء</button>
+        <button id="agency-bind-submit-btn" class="btn btn-primary" onclick="submitBindAgencyDirect()">
+          <span>💾</span> حفظ وتعيين الوكالة
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Modal: ربط / إضافة حساب بالمعرف الداخلي والتوكن ─── -->
+  <div id="bind-account-modal" class="avatar-modal-overlay">
+    <div class="avatar-modal-card" style="max-width: 520px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+        <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #F8FAFC; display: flex; align-items: center; gap: 8px;">
+          <span>🔗</span> ربط / إضافة حساب بالمعرّف الداخلي
+        </h3>
+        <button class="btn btn-secondary" onclick="closeBindAccountModal()" style="padding: 4px 10px; font-size: 1rem; border-radius: 8px;">✕</button>
+      </div>
+
+      <div style="font-size: 0.85rem; color: #94A3B8; margin-top: 0.5rem; line-height: 1.5;">
+        أدخل المعرّف الداخلي (User ID) ورمز الجلسة (Token) للحساب. سيقوم النظام تلقائياً بالتحقق من سريان التوكن واستخراج رقم الـ UID والصورة والاسم والأرصدة من السيرفر وإضافته للوحة التحكم.
+      </div>
+
+      <div class="profile-form-grid" style="grid-template-columns: 1fr; gap: 0.85rem; margin-top: 0.75rem;">
+        <div class="profile-form-group">
+          <label for="bind-user-id">🔑 المعرّف الداخلي للحساب (User ID) <span style="color: var(--danger)">*</span>:</label>
+          <input type="text" id="bind-user-id" placeholder="مثال: 100437287386081372532" required>
+        </div>
+
+        <div class="profile-form-group">
+          <label for="bind-token">🔐 رمز الجلسة (Token) <span style="color: var(--danger)">*</span>:</label>
+          <input type="text" id="bind-token" placeholder="أدخل رمز الـ token الخاص بالحساب..." required>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="profile-form-group">
+            <label for="bind-bot-name">🤖 اسم البوت (اختياري):</label>
+            <input type="text" id="bind-bot-name" placeholder="تلقائي: botN">
+          </div>
+
+          <div class="profile-form-group">
+            <label for="bind-display-id">🆔 رقم UID الظاهر (اختياري):</label>
+            <input type="text" id="bind-display-id" placeholder="يُكتشف تلقائياً من السيرفر">
+          </div>
+        </div>
+
+        <div class="profile-form-group">
+          <label for="bind-app-name">📱 التطبيق التابع له الحساب:</label>
+          <select id="bind-app-name" style="width: 100%; padding: 0.6rem; border-radius: 8px; background: var(--bg-card); color: var(--text); border: 1px solid var(--border-color);">
+            <option value="niko">Niko Party (العالمي)</option>
+            <option value="takalite">Taka Lite</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="bind-modal-status" style="display: none; margin-top: 0.75rem; padding: 0.6rem 0.85rem; border-radius: 8px; font-size: 0.85rem; font-weight: 600;"></div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+        <button class="btn btn-secondary" onclick="closeBindAccountModal()">إلغاء</button>
+        <button id="btn-submit-bind-account" class="btn btn-primary" onclick="submitBindAccount()">
+          <span>🚀</span> استيراد والتحقق من الحساب
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular Scripts Loaded in Order -->
+  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/state.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/bots.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/register.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/phone-panel.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/rooms.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/contacts.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/inbox.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/moments.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+
+  <!-- Toast Container للإشعارات اللحظية -->
+  <div id="toast-container"></div>
+
+</body>
+</html>
