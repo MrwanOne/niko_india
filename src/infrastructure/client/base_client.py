@@ -70,8 +70,8 @@ except ImportError:
             hint="pip install curl-cffi>=0.6.0",
         )
 
-# ─── ثوابت بروتوكول Niko Party ───────────────────────────────────────────────
-API_BASE_URL   = get("api.base_url",         "https://api.nikomeet.com/")
+# ─── ثوابت بروتوكول Niko Party (مشروع الهند — api.nikoparty.com حصراً) ───────
+API_BASE_URL   = get("api.base_url",         "https://api.nikoparty.com/")
 API_INDIA_URL  = get("api.india_url",        "https://api.nikoparty.com/")
 PUBLIC_KEY     = get("crypto.public_key",    "A9LAMhY/PHA9tcPC")
 BODY_SECRET    = get("crypto.body_secret",   "58df15b922e44225")
@@ -80,8 +80,8 @@ APP_KEY        = get("crypto.app_key",       "12001401")
 HEADER_APP_KEY = get("crypto.header_app_key","vivalive")
 RTC_TYPE       = get("crypto.rtc_type",      "dubbo")
 PRODUCT_ID     = get("crypto.product_id",    "310")
-AR_APP_ID_PRO  = get("crypto.ar_app_id_pro", "7c23cbdd-ed9c-4c57-903c-0c5ac87d6277")
 IN_APP_ID_PRO  = get("crypto.in_app_id_pro", "d11e50d1-a444-4d10-a215-e7e7bb25fda1")
+AR_APP_ID_PRO  = IN_APP_ID_PRO  # في مشروع الهند: المعرف الافتراضي هو الهند حصراً
 _DEFAULT_TIMEOUT = float(get("api.timeout",  8.0))
 _MAX_RETRIES     = int(get("api.max_retries", 2))
 _BACKOFF_FACTOR  = float(get("api.backoff_factor", 0.2))
@@ -299,7 +299,7 @@ class AsyncNikoClient:
         profile = cfg.get("profile", {})
         self.nickname     = str(profile.get("nickname", name))
         self.head_img     = str(profile.get("head_img", ""))
-        self.country_code = str(profile.get("country_code", "YE"))
+        self.country_code = str(profile.get("country_code", "IN"))
         raw_sex = profile.get("sex") if profile.get("sex") is not None else profile.get("gender")
         if raw_sex is None:
             raw_sex = cfg.get("gender") or cfg.get("sex")

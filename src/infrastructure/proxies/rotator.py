@@ -396,7 +396,7 @@ class ProxyManager:
                 import curl_cffi.requests as c_req
                 resp = await asyncio.to_thread(
                     c_req.get,
-                    "https://api.nikomeet.com/",
+                    "https://api.nikoparty.com/",
                     proxies={"http": proxy_url, "https": proxy_url},
                     timeout=timeout,
                 )
@@ -405,7 +405,7 @@ class ProxyManager:
             except ImportError:
                 import httpx
                 async with httpx.AsyncClient(proxy=proxy_url, timeout=timeout) as client:
-                    resp = await client.get("https://api.nikomeet.com/")
+                    resp = await client.get("https://api.nikoparty.com/")
                     latency = (time.perf_counter() - start) * 1000
                     return True, round(latency, 1), f"HTTP {resp.status_code} OK"
         except Exception as e:

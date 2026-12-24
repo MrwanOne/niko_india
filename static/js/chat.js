@@ -1056,9 +1056,9 @@ async function sendChatMessage() {
 
           const extraData = {
             packageAppId: "com.niko.party",
-            senderAppId: curBot.app_id || "7c23cbdd-ed9c-4c57-903c-0c5ac87d6277",
+            senderAppId: curBot.app_id || "d11e50d1-a444-4d10-a215-e7e7bb25fda1",
             senderUserId: curBot.user_id || "",
-            targetAppId: targetUser.appId || "7c23cbdd-ed9c-4c57-903c-0c5ac87d6277",
+            targetAppId: targetUser.appId || "d11e50d1-a444-4d10-a215-e7e7bb25fda1",
             targetUserId: targetUser.userId || "",
             appKey: "8brlm7uf8yil3",
             handleCallbackFlag: true,

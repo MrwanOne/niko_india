@@ -16,7 +16,7 @@ function onZoneChange() {
 
 function getSelectedZone() {
   const sel = document.getElementById('reg-zone');
-  if (!sel) return '966';
+  if (!sel) return '91';
   if (sel.value === 'custom') {
     return (document.getElementById('reg-custom-zone').value || '').trim();
   }
@@ -81,13 +81,13 @@ const selectedGenders = {
   phone: 1,
 };
 
-let selectedAppTarget = 'niko';
+let selectedAppTarget = 'niko_in';
 
 function selectAppTarget(target) {
-  selectedAppTarget = (target === 'takalite') ? 'takalite' : 'niko';
+  selectedAppTarget = (target === 'takalite') ? 'takalite' : 'niko_in';
   const nikoLabel = document.getElementById('app-target-niko-label');
   const takaLabel = document.getElementById('app-target-takalite-label');
-  const nikoRadio = document.querySelector('input[name="quick-app-choice"][value="niko"]');
+  const nikoRadio = document.querySelector('input[name="quick-app-choice"][value="niko_in"]');
   const takaRadio = document.querySelector('input[name="quick-app-choice"][value="takalite"]');
 
   if (selectedAppTarget === 'takalite') {
@@ -245,15 +245,15 @@ async function submitQuickRegister() {
   const nickname = (document.getElementById('quick-nickname')?.value || '').trim();
   const gender = selectedGenders.quick ?? 1;
   const age = parseInt(document.getElementById('quick-age')?.value, 10) || 22;
-  const country = document.getElementById('quick-country')?.value || 'YE';
+  const country = document.getElementById('quick-country')?.value || 'IN';
   const btn = document.getElementById('btn-quick-reg');
 
   hideRegAlert();
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> جاري إنشاء الحساب كزائر...';
 
-  const zoneMap = { 'YE': '967', 'SA': '966', 'EG': '20', 'AE': '971', 'IQ': '964', 'KW': '965', 'JO': '962', 'OM': '968', 'QA': '974', 'BH': '973', 'DZ': '213', 'MA': '212' };
-  const zone = zoneMap[country] || '967';
+  const zoneMap = { 'IN': '91', 'PK': '92', 'BD': '880', 'NP': '977', 'LK': '94', 'AE': '971', 'SA': '966', 'GB': '44', 'US': '1' };
+  const zone = zoneMap[country] || '91';
 
   try {
     const data = await API.quickRegister({

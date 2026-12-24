@@ -215,11 +215,11 @@ def build_fingerprint_from_cfg(bot_name: str, device_cfg: dict) -> DeviceFingerp
     model      = str(device_cfg.get("model", "SM-G998B") or "SM-G998B")
     gps_adid   = str(device_cfg.get("gps_adid", "") or "")
 
-    # اللغة والمنطقة (الافتراضي اليمن YE/ye لتوافق الخادم وشبكات الاتصال المحلية)
-    lang             = str(device_cfg.get("lang", "ar") or "ar")
-    sys_language     = str(device_cfg.get("sys_language", "ar") or "ar")
-    sys_country_code = str(device_cfg.get("sys_country_code", "YE") or "YE")
-    sim_country_code = str(device_cfg.get("sim_country_code", "ye") or "ye")
+    # اللغة والمنطقة (الافتراضي الهند IN/in واللغة en لتوافق سيرفر الهند)
+    lang             = str(device_cfg.get("lang", "en") or "en")
+    sys_language     = str(device_cfg.get("sys_language", "en") or "en")
+    sys_country_code = str(device_cfg.get("sys_country_code", "IN") or "IN")
+    sim_country_code = str(device_cfg.get("sim_country_code", "in") or "in")
     isp_country_code = str(device_cfg.get("isp_country_code", "") or "")
 
     # User-Agent: الأولوية للحقل المحفوظ في الجهاز، وإلا نشتقه من العلامة التجارية

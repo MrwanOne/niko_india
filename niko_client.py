@@ -65,8 +65,8 @@ def _load_session(bot_name: str) -> dict:
             pass
     return {}
 
-# ─── ثوابت بروتوكول Niko Party من الإعدادات (مستخرجة من AppGlobalInfo) ─────
-API_BASE_URL   = get("api.base_url", "https://api.nikomeet.com/")
+# ─── ثوابت بروتوكول Niko Party (مشروع الهند — api.nikoparty.com حصراً) ───────
+API_BASE_URL   = get("api.base_url", "https://api.nikoparty.com/")
 API_INDIA_URL  = get("api.india_url", "https://api.nikoparty.com/")
 
 PUBLIC_KEY     = get("crypto.public_key", "A9LAMhY/PHA9tcPC")
@@ -76,14 +76,14 @@ APP_KEY        = get("crypto.app_key", "12001401")
 HEADER_APP_KEY = get("crypto.header_app_key", "vivalive")
 RTC_TYPE       = get("crypto.rtc_type", "dubbo")
 PRODUCT_ID     = get("crypto.product_id", "310")
-AR_APP_ID_PRO  = get("crypto.ar_app_id_pro", "7c23cbdd-ed9c-4c57-903c-0c5ac87d6277")
 IN_APP_ID_PRO  = get("crypto.in_app_id_pro", "d11e50d1-a444-4d10-a215-e7e7bb25fda1")
+AR_APP_ID_PRO  = IN_APP_ID_PRO  # في مشروع الهند: المعرف الافتراضي هو الهند حصراً
 
-# ─── ثوابت التطبيقات المدعومة (Niko Party & Taka Lite) ────────────────────────
+# ─── ثوابت التطبيقات المدعومة (Niko Party India & Taka Lite) ──────────────────
 NIKO_PACKAGE_NAME   = "com.niko.party"
-NIKO_APP_ID         = AR_APP_ID_PRO
-NIKO_APP_SECRET     = "xv3sl51k8qopeC3IuhaD990via37XU17hH3fXo1Va7wibV9X4VX4E1dv9x6234Ad"
-NIKO_API_BASE_URL   = "https://api.nikomeet.com/"
+NIKO_APP_ID         = IN_APP_ID_PRO
+NIKO_APP_SECRET     = "S5o0L7oaBIMXhcA8P21A3cL6tLd4vOl57acL3bpA1rm0j5H0hvtSNuj1uF9BtNEW"
+NIKO_API_BASE_URL   = "https://api.nikoparty.com/"
 
 TAKALITE_PACKAGE_NAME = "com.takalite.kyhwk"
 TAKALITE_APP_ID       = "82d5a44d-354d-4075-9f9c-e78f83816cd6"
@@ -1547,7 +1547,7 @@ if __name__ == "__main__":
             "_comment" : "ملف بيانات حسابات Niko Party",
             "_version" : 2,
             "_app"     : "com.niko.party",
-            "_api_base": "https://api.nikomeet.com/",
+            "_api_base": "https://api.nikoparty.com/",
             "accounts" : {
                 "bot1": {
                     "enabled": True,

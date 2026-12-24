@@ -197,7 +197,7 @@ function renderProfileView(p) {
   const countryInput = document.getElementById('profile-input-country');
   const bioInput = document.getElementById('profile-input-bio');
   if (nickInput) nickInput.value = p.nickname || '';
-  if (countryInput) countryInput.value = p.country_code || 'YE';
+  if (countryInput) countryInput.value = p.country_code || 'IN';
   if (bioInput) bioInput.value = p.description || '';
 
   // 4. بطاقة دعوة المضيف لإرسالها للوكيل
@@ -614,7 +614,7 @@ function openProfileEditModal() {
     const countryInput = document.getElementById('profile-input-country');
     const bioInput = document.getElementById('profile-input-bio');
     if (nickInput) nickInput.value = currentProfileData.nickname || '';
-    if (countryInput) countryInput.value = currentProfileData.country_code || 'YE';
+    if (countryInput) countryInput.value = currentProfileData.country_code || 'IN';
     if (bioInput) bioInput.value = currentProfileData.description || '';
   }
   modal.style.display = 'flex';

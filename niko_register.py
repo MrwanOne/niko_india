@@ -58,33 +58,33 @@ from niko_client import (
     _aes_encrypt, _sign,
 )
 
-# ─── ثوابت تسجيل الدخول (Niko Party AR / IN & Taka Lite) ─────────────────────
-NIKO_PACKAGE_APP_ID = "7c23cbdd-ed9c-4c57-903c-0c5ac87d6277"
-NIKO_APP_SECRET_KEY = "xv3sl51k8qopeC3IuhaD990via37XU17hH3fXo1Va7wibV9X4VX4E1dv9x6234Ad"
-NIKO_PACKAGE_NAME   = "com.niko.party"
-NIKO_BASE_URL       = "https://api.nikomeet.com/"
-
+# ─── ثوابت تسجيل الدخول (مشروع الهند — Niko Party India & Taka Lite) ─────────
 NIKO_IN_PACKAGE_APP_ID = IN_APP_ID_PRO
 NIKO_IN_APP_SECRET_KEY = "S5o0L7oaBIMXhcA8P21A3cL6tLd4vOl57acL3bpA1rm0j5H0hvtSNuj1uF9BtNEW"
 NIKO_IN_PACKAGE_NAME   = "com.niko.party"
 NIKO_IN_BASE_URL       = "https://api.nikoparty.com/"
+
+NIKO_PACKAGE_APP_ID = NIKO_IN_PACKAGE_APP_ID
+NIKO_APP_SECRET_KEY = NIKO_IN_APP_SECRET_KEY
+NIKO_PACKAGE_NAME   = NIKO_IN_PACKAGE_NAME
+NIKO_BASE_URL       = NIKO_IN_BASE_URL
 
 TAKALITE_PACKAGE_APP_ID = "82d5a44d-354d-4075-9f9c-e78f83816cd6"
 TAKALITE_APP_SECRET_KEY = "Y0seb21BVj9215j4J1gA5EoMGPl98dkPbT1GhpK3LO5Jp00exHj1J7yBpqPQt19q"
 TAKALITE_PACKAGE_NAME   = "com.takalite.kyhwk"
 TAKALITE_BASE_URL       = "https://api.takalite.me/"
 
-# القيم الافتراضية
-PACKAGE_APP_ID = NIKO_PACKAGE_APP_ID
-APP_SECRET_KEY = NIKO_APP_SECRET_KEY
+# القيم الافتراضية (سيرفر الهند حصراً)
+PACKAGE_APP_ID = NIKO_IN_PACKAGE_APP_ID
+APP_SECRET_KEY = NIKO_IN_APP_SECRET_KEY
 
 SEND_CODE_SIGN = hashlib.md5(
     (PACKAGE_APP_ID + APP_SECRET_KEY).encode()
 ).hexdigest().upper()
 
 
-def _get_app_config(app_name: str = "niko") -> dict:
-    """إرجاع إعدادات وثوابت التطبيق المحدد (Niko Party AR / India أو Taka Lite)"""
+def _get_app_config(app_name: str = "niko_in") -> dict:
+    """إرجاع إعدادات وثوابت التطبيق المحدد (الافتراضي: Niko Party India)"""
     normalized = str(app_name).strip().lower()
     if normalized == "takalite":
         pkg_id = TAKALITE_PACKAGE_APP_ID
@@ -93,9 +93,9 @@ def _get_app_config(app_name: str = "niko") -> dict:
         base_url = TAKALITE_BASE_URL
         canonical = "takalite"
         label = "Taka Lite"
-        default_country = "YE"
-        default_lang = "ar"
-    elif normalized in ("niko_in", "india", "in"):
+        default_country = "IN"
+        default_lang = "en"
+    else:
         pkg_id = NIKO_IN_PACKAGE_APP_ID
         sec_key = NIKO_IN_APP_SECRET_KEY
         pkg_name = NIKO_IN_PACKAGE_NAME
@@ -104,15 +104,6 @@ def _get_app_config(app_name: str = "niko") -> dict:
         label = "Niko Party (India)"
         default_country = "IN"
         default_lang = "en"
-    else:
-        pkg_id = NIKO_PACKAGE_APP_ID
-        sec_key = NIKO_APP_SECRET_KEY
-        pkg_name = NIKO_PACKAGE_NAME
-        base_url = NIKO_BASE_URL
-        canonical = "niko"
-        label = "Niko Party"
-        default_country = "YE"
-        default_lang = "ar"
 
     sign = hashlib.md5((pkg_id + sec_key).encode()).hexdigest().upper()
     return {
@@ -203,7 +194,7 @@ def _build_login_body(
         "20":  "EG", "218": "LY", "216": "TN", "1": "US",
         "44":  "GB", "91": "IN", "92": "PK", "880": "BD",
     }
-    country_code = country_code_map.get(zone.lstrip("+"), "YE")
+    country_code = country_code_map.get(zone.lstrip("+"), "IN")
 
     body = {
         "accountType": account_type,
@@ -212,11 +203,11 @@ def _build_login_body(
         "countryCodeSource": {
             "simCode": country_code.lower(),
             "ispCode": "",
-            "timeZoneCode": "Asia/Riyadh",
+            "timeZoneCode": "Asia/Kolkata",
             "ipCode": ""
         },
         "deviceModel": _random_device_model(),
-        "multiLang": "ar",
+        "multiLang": "en",
         "aaid": _random_android_id(),
         "phoneState": "0",
         "accountId": "",
@@ -451,24 +442,21 @@ def register_quick(
     # تحويل الجنس لمعيار Niko الرسمي: 0 = أنثى (Female)، 1 = ذكر (Male)
     niko_sex = 0 if gender in (0, 2, "0", "2", "female") else 1
 
-    country_code = (country_code or app_cfg.get("default_country", "YE")).upper().strip()
-    if app_cfg["app_name"] == "niko_in" and country_code == "YE":
-        country_code = "IN"
+    country_code = (country_code or app_cfg.get("default_country", "IN")).upper().strip() or "IN"
     c_lower = country_code.lower()
-    lang_code = app_cfg.get("default_lang", "ar")
-    if country_code == "IN":
-        lang_code = "en"
+    lang_code = app_cfg.get("default_lang", "en")
     time_zones = {
-        "YE": "Asia/Aden",
-        "SA": "Asia/Riyadh",
-        "EG": "Africa/Cairo",
-        "AE": "Asia/Dubai",
-        "IQ": "Asia/Baghdad",
-        "JO": "Asia/Amman",
-        "KW": "Asia/Kuwait",
         "IN": "Asia/Kolkata",
+        "PK": "Asia/Karachi",
+        "BD": "Asia/Dhaka",
+        "NP": "Asia/Kathmandu",
+        "LK": "Asia/Colombo",
+        "AE": "Asia/Dubai",
+        "SA": "Asia/Riyadh",
+        "GB": "Europe/London",
+        "US": "America/New_York",
     }
-    tz = time_zones.get(country_code, "Asia/Kolkata" if app_cfg["app_name"] == "niko_in" else "Asia/Riyadh")
+    tz = time_zones.get(country_code, "Asia/Kolkata")
 
     print(f"\n⚡ إنشاء حساب جديد عبر Quick Login لـ [{app_cfg['label']}] (البوت: {bot_name}, الدولة: {country_code}, الجنس: {'أنثى 👧' if niko_sex == 0 else 'ذكر 👦'}) ...")
 

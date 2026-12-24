@@ -571,11 +571,11 @@
             <div class="form-group" style="margin-bottom: 1.25rem;">
               <label class="form-label" style="font-weight: 700; color: #F8FAFC; margin-bottom: 0.5rem;">📱 اختيار التطبيق المستهدف (Application):</label>
               <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-                <label id="app-target-niko-label" class="app-target-card active" onclick="selectAppTarget('niko')" style="flex: 1; min-width: 170px; padding: 0.75rem 1rem; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; border: 1px solid #3B82F6; background: rgba(59, 130, 246, 0.12);">
-                  <input type="radio" name="quick-app-choice" value="niko" checked style="accent-color: #3B82F6;">
+                <label id="app-target-niko-label" class="app-target-card active" onclick="selectAppTarget('niko_in')" style="flex: 1; min-width: 170px; padding: 0.75rem 1rem; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; border: 1px solid #3B82F6; background: rgba(59, 130, 246, 0.12);">
+                  <input type="radio" name="quick-app-choice" value="niko_in" checked style="accent-color: #3B82F6;">
                   <div>
-                    <div style="font-weight: 800; color: #60A5FA;">🎪 Niko Party</div>
-                    <div style="font-size: 0.75rem; color: #94A3B8;">com.niko.party (الافتراضي)</div>
+                    <div style="font-weight: 800; color: #60A5FA;">🇮🇳 Niko Party (India)</div>
+                    <div style="font-size: 0.75rem; color: #94A3B8;">api.nikoparty.com (الافتراضي)</div>
                   </div>
                 </label>
                 <label id="app-target-takalite-label" class="app-target-card" onclick="selectAppTarget('takalite')" style="flex: 1; min-width: 170px; padding: 0.75rem 1rem; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03);">
@@ -604,18 +604,15 @@
               <div class="form-group" style="flex: 1; min-width: 180px;">
                 <label class="form-label">الدولة والمنطقة الزمنية (Country):</label>
                 <select id="quick-country" class="form-control" style="background: rgba(11,15,25,0.9); border: 1px solid rgba(255,255,255,0.15); color: #F8FAFC; border-radius: 10px; padding: 0.65rem 1rem;">
-                  <option value="YE" selected>🇾🇪 اليمن (Yemen)</option>
-                  <option value="SA">🇸🇦 السعودية (Saudi Arabia)</option>
-                  <option value="EG">🇪🇬 مصر (Egypt)</option>
+                  <option value="IN" selected>🇮🇳 الهند (India)</option>
+                  <option value="PK">🇵🇰 باكستان (Pakistan)</option>
+                  <option value="BD">🇧🇩 بنغلاديش (Bangladesh)</option>
+                  <option value="NP">🇳🇵 نيبال (Nepal)</option>
+                  <option value="LK">🇱🇰 سريلانكا (Sri Lanka)</option>
                   <option value="AE">🇦🇪 الإمارات (UAE)</option>
-                  <option value="IQ">🇮🇶 العراق (Iraq)</option>
-                  <option value="KW">🇰🇼 الكويت (Kuwait)</option>
-                  <option value="JO">🇯🇴 الأردن (Jordan)</option>
-                  <option value="OM">🇴🇲 عُمان (Oman)</option>
-                  <option value="QA">🇶🇦 قطر (Qatar)</option>
-                  <option value="BH">🇧🇭 البحرين (Bahrain)</option>
-                  <option value="DZ">🇩🇿 الجزائر (Algeria)</option>
-                  <option value="MA">🇲🇦 المغرب (Morocco)</option>
+                  <option value="SA">🇸🇦 السعودية (Saudi Arabia)</option>
+                  <option value="GB">🇬🇧 بريطانيا (UK)</option>
+                  <option value="US">🇺🇸 أمريكا (US)</option>
                 </select>
               </div>
 
@@ -684,6 +681,10 @@
                 <div class="form-group" style="flex: 1.2;">
                   <label class="form-label">رمز الدولة</label>
                   <select id="reg-zone" class="form-control" onchange="onZoneChange()">
+                    <option value="91" selected>الهند (+91)</option>
+                    <option value="92">باكستان (+92)</option>
+                    <option value="880">بنغلاديش (+880)</option>
+                    <option value="977">نيبال (+977)</option>
                     <option value="966">السعودية (+966)</option>
                     <option value="20">مصر (+20)</option>
                     <option value="964">العراق (+964)</option>
