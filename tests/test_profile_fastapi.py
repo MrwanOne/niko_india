@@ -442,7 +442,7 @@ def test_api_quick_register_with_gender_and_age(client: TestClient) -> None:
     assert kwargs["country_code"] == "YE"
     expected_birthday = f"{datetime.now().year - 25}-01-01"
     assert kwargs["birthday"] == expected_birthday
-    assert kwargs["app_name"] == "niko"  # القيمة الافتراضية
+    assert kwargs["app_name"] == "niko_in"  # القيمة الافتراضية في مشروع الهند
 
 
 def test_api_verify_otp_with_gender_and_age(client: TestClient) -> None:

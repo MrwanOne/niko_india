@@ -139,6 +139,7 @@ async function submitVerifyOtp() {
   const nickname = (document.getElementById('phone-nickname')?.value || '').trim();
   const gender = selectedGenders.phone ?? 1;
   const age = parseInt(document.getElementById('phone-age')?.value, 10) || 22;
+  const inviteCode = (document.getElementById('phone-invite-code')?.value || '').trim();
   const btn = document.getElementById('btn-verify-otp');
 
   if (!otp) {
@@ -160,10 +161,14 @@ async function submitVerifyOtp() {
       nickname: nickname,
       gender: gender,
       age: age,
+      invite_code: inviteCode,
     });
     if (data.success && data.account) {
       const acc = data.account;
-      showRegAlert('success', 'تهانينا! تم التحقق من الرمز وإنشاء حساب البوت بنجاح.');
+      let msg = 'تهانينا! تم التحقق من الرمز وإنشاء حساب البوت بنجاح.';
+      if (data.invite_bind_ok === true) msg += ' | 🎁 تم ربط رمز الدعوة بنجاح!';
+      else if (data.invite_bind_ok === false) msg += ` | ⚠️ الدعوة: ${data.invite_bind_message || 'لم تُربط'}`;
+      showRegAlert('success', msg);
 
       document.getElementById('step-nav-2').classList.add('completed');
       document.getElementById('step-1-form').style.display = 'none';
@@ -210,23 +215,29 @@ function switchRegMode(mode) {
   hideRegAlert();
   const qSuccess = document.getElementById('quick-success-card');
   const rSuccess = document.getElementById('reg-success-card');
+  const pSuccess = document.getElementById('pass-success-card');
   if (qSuccess) qSuccess.style.display = 'none';
   if (rSuccess) rSuccess.style.display = 'none';
+  if (pSuccess) pSuccess.style.display = 'none';
 
   const btnQuick = document.getElementById('subtab-quick-btn');
   const btnPhone = document.getElementById('subtab-phone-btn');
+  const btnPass = document.getElementById('subtab-pass-btn');
   const viewQuick = document.getElementById('view-quick-reg');
   const viewPhone = document.getElementById('view-phone-reg');
+  const viewPass = document.getElementById('view-pass-reg');
+
+  [btnQuick, btnPhone, btnPass].forEach(b => b && b.classList.remove('active'));
+  [viewQuick, viewPhone, viewPass].forEach(v => { if (v) v.style.display = 'none'; });
 
   if (mode === 'quick') {
     if (btnQuick) btnQuick.classList.add('active');
-    if (btnPhone) btnPhone.classList.remove('active');
     if (viewQuick) viewQuick.style.display = 'block';
-    if (viewPhone) viewPhone.style.display = 'none';
+  } else if (mode === 'pass') {
+    if (btnPass) btnPass.classList.add('active');
+    if (viewPass) viewPass.style.display = 'block';
   } else {
-    if (btnQuick) btnQuick.classList.remove('active');
     if (btnPhone) btnPhone.classList.add('active');
-    if (viewQuick) viewQuick.style.display = 'none';
     if (viewPhone) viewPhone.style.display = 'block';
   }
 }
@@ -246,6 +257,7 @@ async function submitQuickRegister() {
   const gender = selectedGenders.quick ?? 1;
   const age = parseInt(document.getElementById('quick-age')?.value, 10) || 22;
   const country = document.getElementById('quick-country')?.value || 'IN';
+  const inviteCode = (document.getElementById('quick-invite-code')?.value || '').trim();
   const btn = document.getElementById('btn-quick-reg');
 
   hideRegAlert();
@@ -264,10 +276,14 @@ async function submitQuickRegister() {
       gender: gender,
       age: age,
       app_name: selectedAppTarget,
+      invite_code: inviteCode,
     });
     if (data.success && data.account) {
       const acc = data.account;
-      showRegAlert('success', `🎉 تهانينا! تم إنشاء الحساب كزائر بنجاح عبر Quick Login! (البوت: ${acc.name})`);
+      let msg = `🎉 تهانينا! تم إنشاء الحساب كزائر بنجاح عبر Quick Login! (البوت: ${acc.name})`;
+      if (data.invite_bind_ok === true) msg += ' | 🎁 تم ربط رمز الدعوة بنجاح!';
+      else if (data.invite_bind_ok === false) msg += ` | ⚠️ الدعوة: ${data.invite_bind_message || 'لم تُربط'}`;
+      showRegAlert('success', msg);
 
       const card = document.getElementById('quick-success-card');
       if (card) {
@@ -303,6 +319,57 @@ function resetQuickForm() {
   if (window.fetchStats) window.fetchStats();
 }
 
+async function submitPasswordLogin() {
+  const accountId = (document.getElementById('pass-account-id')?.value || '').trim();
+  const password = (document.getElementById('pass-password')?.value || '').trim();
+  const botName = (document.getElementById('pass-bot-name')?.value || '').trim();
+  const btn = document.getElementById('btn-pass-login');
+
+  if (!accountId || !password) {
+    showRegAlert('error', 'يرجى إدخال معرّف الحساب (ID) وكلمة المرور');
+    return;
+  }
+
+  hideRegAlert();
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> جاري تسجيل الدخول...';
+  }
+
+  try {
+    const data = await API.loginWithPassword({
+      account_id: accountId,
+      password: password,
+      bot_name: botName,
+      app_name: selectedAppTarget || 'niko_in',
+      country_code: 'IN',
+    });
+    if (data.success && data.account) {
+      const acc = data.account;
+      showRegAlert('success', `🎉 تم تسجيل الدخول بالـ ID وكلمة المرور بنجاح! (البوت: ${acc.name})`);
+      const card = document.getElementById('pass-success-card');
+      if (card) {
+        card.style.display = 'block';
+        const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+        setEl('psucc-bot', acc.name);
+        setEl('psucc-nick', acc.nickname);
+        setEl('psucc-uid', acc.uid);
+        setEl('psucc-file', `sessions/${acc.name}.json`);
+      }
+      if (window.fetchStats) window.fetchStats();
+    } else {
+      showRegAlert('error', `فشل تسجيل الدخول: ${data.message || 'تأكد من الـ ID وكلمة المرور'}`);
+    }
+  } catch (err) {
+    showRegAlert('error', 'حدث خطأ في الاتصال بالخادم: ' + err);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🔑</span> تسجيل الدخول وحفظ الحساب';
+    }
+  }
+}
+
 // Global Exports
 window.onZoneChange = onZoneChange;
 window.getSelectedZone = getSelectedZone;
@@ -317,3 +384,4 @@ window.autoSuggestQuickBot = autoSuggestQuickBot;
 window.submitQuickRegister = submitQuickRegister;
 window.resetQuickForm = resetQuickForm;
 window.selectAppTarget = selectAppTarget;
+window.submitPasswordLogin = submitPasswordLogin;

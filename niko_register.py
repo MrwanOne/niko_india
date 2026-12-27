@@ -282,6 +282,7 @@ def verify_otp_and_login_detailed(
     nickname: Optional[str] = None,
     gender: Optional[int] = 1,
     birthday: Optional[str] = None,
+    invite_code: Optional[str] = None,
 ) -> dict:
     """
     التحقق من OTP وتسجيل الدخول مع تقرير مفصل للوحة التحكم والـ API
@@ -312,8 +313,10 @@ def verify_otp_and_login_detailed(
             final_nickname = str(nickname).strip() if nickname else server_nickname
 
             if token and uid:
-                # إذا طلب المستخدم تحديث الاسم أو الجنس أو تاريخ الميلاد
-                if nickname or gender is not None or birthday:
+                invite_bind_ok = None
+                invite_bind_msg = ""
+                # إذا طلب المستخدم تحديث الاسم أو الجنس أو تاريخ الميلاد أو ربط رمز دعوة
+                if nickname or gender is not None or birthday or invite_code:
                     try:
                         auth_client = NikoClient(name=bot_name, cfg={
                             "credentials": {
@@ -327,14 +330,19 @@ def verify_otp_and_login_detailed(
                                 "head_img": "",
                             }
                         })
-                        niko_sex = 0 if gender in (0, 2, "0", "2", "female") else 1
-                        auth_client.update_user_sex(niko_sex)
-                        auth_client.update_user_profile(
-                            nickname=final_nickname if nickname else None,
-                            birthday=birthday,
-                        )
+                        if nickname or gender is not None or birthday:
+                            niko_sex = 0 if gender in (0, 2, "0", "2", "female") else 1
+                            auth_client.update_user_sex(niko_sex)
+                            auth_client.update_user_profile(
+                                nickname=final_nickname if nickname else None,
+                                birthday=birthday,
+                            )
+                        if invite_code and str(invite_code).strip():
+                            inv_resp = auth_client.bind_invite_code(str(invite_code).strip())
+                            invite_bind_ok = bool(inv_resp.ok() or inv_resp.code == 200)
+                            invite_bind_msg = inv_resp.message or ("تم ربط رمز الدعوة بنجاح" if invite_bind_ok else "تعذر ربط رمز الدعوة")
                     except Exception as e:
-                        print(f"   ⚠️ تعذر تحديث بيانات البروفايل فورياً: {e}")
+                        print(f"   ⚠️ تعذر تحديث بيانات البروفايل/الدعوة فورياً: {e}")
 
                 account_data = {
                     "name":     bot_name,
@@ -356,12 +364,16 @@ def verify_otp_and_login_detailed(
                 print(f"   Token:    {token}")
                 print(f"   Bot:      {bot_name}")
                 print(f"   الجلسة:   sessions/{bot_name}.json")
-                return {
+                result_dict = {
                     "success": True,
                     "code": resp.code,
                     "message": "تم تأكيد الرمز وتسجيل الحساب بنجاح!",
                     "account": account_data
                 }
+                if invite_bind_ok is not None:
+                    result_dict["invite_bind_ok"] = invite_bind_ok
+                    result_dict["invite_bind_message"] = invite_bind_msg
+                return result_dict
             else:
                 print(f"❌ لم يتم العثور على token/uid في الاستجابة")
                 return {
@@ -425,6 +437,7 @@ def register_quick(
     birthday: Optional[str] = None,
     country_code: str = "IN",
     app_name: str = "niko_in",
+    invite_code: Optional[str] = None,
 ) -> dict:
     """
     إنشاء حساب جديد فوراً وبشكل رسمي عبر Quick Login (accountType=7)
@@ -519,7 +532,9 @@ def register_quick(
             head_img = str(user_info.get("headImg") or "").strip()
 
             if token and uid:
-                # تحديث بيانات البروفايل (الجنس، الاسم، البلد، تاريخ الميلاد)
+                invite_bind_ok = None
+                invite_bind_msg = ""
+                # تحديث بيانات البروفايل (الجنس، الاسم، البلد، تاريخ الميلاد) وربط رمز الدعوة إن وُجد
                 try:
                     auth_client = NikoClient(name=bot_name, cfg={
                         "app_name": app_cfg["app_name"],
@@ -557,8 +572,14 @@ def register_quick(
                         country_code=country_code,
                         birthday=birthday,
                     )
+
+                    # 3. ربط رمز دعوة الصديق فور إنشاء الحساب إن وُجد
+                    if invite_code and str(invite_code).strip():
+                        inv_resp = auth_client.bind_invite_code(str(invite_code).strip())
+                        invite_bind_ok = bool(inv_resp.ok() or inv_resp.code == 200)
+                        invite_bind_msg = inv_resp.message or ("تم ربط رمز الدعوة بنجاح" if invite_bind_ok else "تعذر ربط رمز الدعوة")
                 except Exception as e:
-                    print(f"   ⚠️ تعذر تحديث بيانات البروفايل فورياً: {e}")
+                    print(f"   ⚠️ تعذر تحديث بيانات البروفايل/الدعوة فورياً: {e}")
 
                 account_data = {
                     "name":             bot_name,
@@ -591,12 +612,16 @@ def register_quick(
                 print(f"   Token:    {token}")
                 print(f"   Bot:      {bot_name}")
                 print(f"   الجلسة:   sessions/{bot_name}.json")
-                return {
+                result_dict = {
                     "success": True,
                     "code": resp.code,
                     "message": "تم إنشاء الحساب بنجاح عبر Quick Login!",
                     "account": account_data
                 }
+                if invite_bind_ok is not None:
+                    result_dict["invite_bind_ok"] = invite_bind_ok
+                    result_dict["invite_bind_message"] = invite_bind_msg
+                return result_dict
             else:
                 print(f"❌ لم يتم العثور على token/uid في الاستجابة")
                 return {
@@ -630,6 +655,148 @@ def try_quick_login() -> dict | None:
     """للتوافق — ينفذ register_quick"""
     res = register_quick()
     return res.get("account")
+
+
+def login_with_password_detailed(
+    account_id: str,
+    password: str,
+    bot_name: str = "",
+    app_name: str = "niko_in",
+    country_code: str = "IN",
+) -> dict:
+    """
+    تسجيل الدخول بحساب قائم باستخدام معرّف الحساب (ID / UID) وكلمة المرور (accountType=10)
+    وحفظ الجلسة والتوكن في accounts.json و sessions/<bot>.json و SQLite.
+    المصدر: NikoAccountLoginActivity.java & NikoLoginViewModel.java (accountType=10)
+    """
+    clean_account_id = str(account_id or "").strip()
+    clean_password = str(password or "").strip()
+    if not clean_account_id or not clean_password:
+        return {
+            "success": False,
+            "code": -2,
+            "message": "يرجى إدخال معرّف الحساب (ID) وكلمة المرور",
+            "account": None,
+        }
+
+    if not bot_name:
+        bot_name = _next_bot_name()
+    bot_name = bot_name.lower().strip()
+
+    app_cfg = _get_app_config(app_name)
+    pkg_app_id = app_cfg["app_id"]
+    pkg_sign = app_cfg["sign"]
+    base_url = app_cfg["base_url"]
+    c_code = (country_code or app_cfg.get("default_country", "IN")).upper().strip() or "IN"
+    c_lower = c_code.lower()
+    lang_code = app_cfg.get("default_lang", "en")
+
+    dev_info = _random_device_info()
+    dev_id = dev_info["device_id"]
+    gps_adid = dev_info["gps_adid"]
+    dev_model = dev_info["device_model"]
+    brand = dev_info["brand"]
+    android_ver = dev_info["android_version"]
+
+    client = NikoClient(name="reg_temp", cfg={
+        "app_name": app_cfg["app_name"],
+        "credentials": {"app_id": pkg_app_id},
+        "device": {
+            "device_id": dev_id,
+            "gps_adid": gps_adid,
+            "brand": brand,
+            "model": dev_model,
+            "android_version": android_ver,
+            "lang": lang_code,
+            "sys_language": lang_code,
+            "sys_country_code": c_code,
+            "sim_country_code": c_lower,
+        }
+    }, base_url=base_url)
+
+    body = {
+        "accountType": ACCOUNT_TYPE_PASS,
+        "accessToken": clean_password,
+        "accountId": clean_account_id,
+        "sign": pkg_sign,
+        "countryCode": c_code,
+        "countryCodeSource": {
+            "simCode": c_lower,
+            "ispCode": "",
+            "timeZoneCode": "Asia/Kolkata",
+            "ipCode": "",
+        },
+        "deviceModel": dev_model,
+        "multiLang": lang_code,
+        "aaid": dev_id,
+        "phoneState": "0",
+        "undeleteAccount": False,
+        "packageAppId": pkg_app_id,
+    }
+
+    try:
+        resp = client.call(module="user", app_id="v.u.thirdAuth", method="thirdAuth", params=body)
+        if resp.ok() or resp.code == 200:
+            data = resp.data if isinstance(resp.data, dict) else {}
+            user_info = data.get("userInfo") or {}
+            token = data.get("token") or user_info.get("token")
+            uid = data.get("uid") or user_info.get("id") or user_info.get("displayId") or user_info.get("uid") or clean_account_id
+            user_id = data.get("userId") or user_info.get("userId", "")
+            nickname = str(user_info.get("nickname") or data.get("nickName") or bot_name).strip()
+            head_img = str(user_info.get("headImg") or "").strip()
+            raw_sex = user_info.get("sex")
+            niko_sex = 0 if raw_sex in (0, 2, "0", "2") else 1
+
+            if token and uid:
+                account_data = {
+                    "name": bot_name,
+                    "uid": str(uid),
+                    "user_id": str(user_id),
+                    "token": token,
+                    "nickname": nickname,
+                    "head_img": head_img,
+                    "gender": niko_sex,
+                    "country_code": str(user_info.get("countryCode") or c_code).upper(),
+                    "lang": lang_code,
+                    "birthday": str(user_info.get("birthday") or ""),
+                    "app_name": app_cfg["app_name"],
+                    "app_id": pkg_app_id,
+                    "package_name": app_cfg["package_name"],
+                    "phone": str(user_info.get("phone") or user_info.get("mobileNumber") or ""),
+                    "zone": str(user_info.get("zone") or user_info.get("mobileZone") or ""),
+                    "enabled": True,
+                    "device_id": dev_id,
+                    "brand": brand,
+                    "device_model": dev_model,
+                    "android_version": android_ver,
+                    "gps_adid": gps_adid,
+                }
+                _save_account(account_data)
+                return {
+                    "success": True,
+                    "code": resp.code,
+                    "message": "تم تسجيل الدخول بالـ ID وكلمة المرور وحفظ الحساب بنجاح!",
+                    "account": account_data,
+                }
+            return {
+                "success": False,
+                "code": resp.code,
+                "message": "استجابة غير مكتملة من السيرفر (لا يوجد token/uid)",
+                "account": None,
+            }
+        return {
+            "success": False,
+            "code": resp.code,
+            "message": resp.message or "فشل تسجيل الدخول — تأكد من معرّف الحساب وكلمة المرور",
+            "account": None,
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "code": -1,
+            "message": f"خطأ في الاتصال بالسيرفر: {str(e)}",
+            "account": None,
+        }
 
 
 def _save_account(account_data: dict):

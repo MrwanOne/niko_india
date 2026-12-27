@@ -338,6 +338,19 @@
                   <span id="host-fans-val" class="stat-num">0</span>
                 </div>
               </div>
+
+              <!-- أزرار إجراءات ما بعد الانضمام للوكالة (مطابقة للتطبيق الرسمي) -->
+              <div style="margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid rgba(245,158,11,0.2); display: flex; gap: 0.65rem; flex-wrap: wrap;">
+                <button class="btn btn-primary btn-sm" onclick="openAgencyOfficialPage('become_agency')" style="flex: 1; min-width: 150px;">
+                  <span>👑</span> كن وكيل (Become Agent)
+                </button>
+                <button class="btn btn-secondary btn-sm" onclick="openAgencyOfficialPage('change_agency')" style="flex: 1; min-width: 150px;">
+                  <span>🔄</span> تغيير الوكالة (Change Agency)
+                </button>
+                <button class="btn btn-outline btn-sm" onclick="openAgencyOfficialPage('data_center')" style="min-width: 130px;">
+                  <span>📊</span> مركز البيانات
+                </button>
+              </div>
             </div>
 
             <!-- Join Agency Section - يظهر فقط إذا كان الحساب غير مرتبط بوكالة نهائياً -->
@@ -390,6 +403,92 @@
                   <div style="background: rgba(0,0,0,0.3); padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06); flex: 1; min-width: 140px;">
                     <span style="font-size: 0.78rem; color: #94A3B8;">رمز الدعوة: </span>
                     <b id="host-invite-code" style="color: #F59E0B;">—</b>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── بطاقة ربط رمز دعوة صديق (Friend Invite Code) ── -->
+          <div class="card" style="margin-top: 1.25rem; border-color: rgba(16, 185, 129, 0.3);">
+            <div class="card-header" style="margin-bottom: 0.9rem;">
+              <div class="card-title">
+                <span>🎁</span>
+                <span>ربط رمز دعوة صديق (Friend Invite Code)</span>
+              </div>
+              <span style="font-size: 0.78rem; color: var(--text-muted);">
+                يعمل للحسابات الجديدة على نفس السيرفر (مرة واحدة لكل حساب)
+              </span>
+            </div>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+              <input type="text" id="invite-code-input" class="form-control" placeholder="أدخل معرّف (UID) الصديق الداعي — مثال: 610520969" style="flex: 1; min-width: 240px;">
+              <button id="invite-bind-btn" class="btn btn-success" onclick="submitBindInviteCode()">
+                <span>🔗</span> ربط رمز الدعوة
+              </button>
+            </div>
+          </div>
+
+          <!-- ── بطاقة أمان الحساب وكلمة المرور (ID + Password) ── -->
+          <div class="card" style="margin-top: 1.25rem; border-color: rgba(168, 85, 247, 0.3);">
+            <div class="card-header" style="margin-bottom: 1rem;">
+              <div class="card-title">
+                <span>🔐</span>
+                <span>أمان الحساب وكلمة المرور (الدخول بالـ ID وكلمة المرور)</span>
+              </div>
+              <span style="font-size: 0.78rem; color: var(--text-muted);">
+                يتطلب ربط رقم هاتف أولاً لاستلام رمز OTP عند تعيين كلمة المرور
+              </span>
+            </div>
+
+            <div id="sec-alert" class="status-alert" style="margin-bottom: 1rem;">
+              <div id="sec-alert-icon" style="font-size: 1.1rem;"></div>
+              <div id="sec-alert-msg" style="flex: 1;"></div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem;">
+              <!-- الخطوة 1: ربط الهاتف -->
+              <div style="background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 1rem;">
+                <div style="font-weight: 700; color: #60A5FA; margin-bottom: 0.75rem;">
+                  1️⃣ ربط رقم هاتف بالحساب (Binding Phone)
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 0.65rem;">
+                  <input type="text" id="sec-bind-zone" class="form-control" value="91" placeholder="91" style="width: 78px;">
+                  <input type="text" id="sec-bind-phone" class="form-control" placeholder="رقم الهاتف بدون مفتاح" style="flex: 1;">
+                  <button class="btn btn-secondary btn-sm" id="btn-sec-send-bind-otp" onclick="submitSecuritySendOtp('bind')">
+                    إرسال OTP
+                  </button>
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                  <input type="text" id="sec-bind-otp" class="form-control" placeholder="رمز التحقق OTP" style="flex: 1;">
+                  <button class="btn btn-primary btn-sm" id="btn-sec-bind-phone" onclick="submitBindPhone()">
+                    🔗 ربط الهاتف
+                  </button>
+                </div>
+              </div>
+
+              <!-- الخطوة 2: تعيين كلمة المرور -->
+              <div style="background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 1rem;">
+                <div style="font-weight: 700; color: #C084FC; margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <span>2️⃣ تعيين / تغيير كلمة المرور</span>
+                  <button class="btn btn-secondary btn-sm" id="btn-sec-send-pwd-otp" onclick="submitSecuritySendOtp('pwd')" style="padding: 4px 10px; font-size: 0.78rem;">
+                    📲 إرسال OTP للهاتف المربوط
+                  </button>
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 0.65rem;">
+                  <input type="text" id="sec-pwd-otp" class="form-control" placeholder="رمز OTP" style="flex: 0.8;">
+                  <input type="password" id="sec-new-pwd" class="form-control" placeholder="كلمة المرور الجديدة (6+ أحرف)" style="flex: 1.2;">
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                  <label style="font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" id="sec-enable-pwd-login" checked>
+                    تفعيل الدخول بكلمة المرور
+                  </label>
+                  <div style="display: flex; gap: 0.4rem;">
+                    <button class="btn btn-success btn-sm" id="btn-sec-set-pwd" onclick="submitSetAccountPassword()">
+                      💾 حفظ كلمة المرور
+                    </button>
+                    <button class="btn btn-outline btn-sm" onclick="submitTogglePwdStatus(1)" title="تفعيل الدخول بكلمة المرور">✅</button>
+                    <button class="btn btn-outline btn-sm" onclick="submitTogglePwdStatus(0)" title="تعطيل الدخول بكلمة المرور">⛔</button>
                   </div>
                 </div>
               </div>
@@ -548,6 +647,9 @@
             <button class="subtab-btn" id="subtab-phone-btn" onclick="switchRegMode('phone')">
               <span>📱</span> تسجيل برقم هاتف (SMS OTP)
             </button>
+            <button class="subtab-btn" id="subtab-pass-btn" onclick="switchRegMode('pass')">
+              <span>🔑</span> دخول بالـ ID وكلمة المرور
+            </button>
           </div>
 
           <!-- Alert Notification Box (Shared) -->
@@ -633,6 +735,13 @@
               <div class="form-group" style="flex: 0.8; min-width: 140px;">
                 <label class="form-label">تحديد العمر (سنوات)</label>
                 <input type="number" id="quick-age" class="form-control" value="22" min="18" max="70" placeholder="22">
+              </div>
+            </div>
+
+            <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+              <div class="form-group" style="flex: 1; min-width: 240px;">
+                <label class="form-label">🎁 رمز دعوة صديق (اختياري — معرّف UID الصديق الداعي)</label>
+                <input type="text" id="quick-invite-code" class="form-control" placeholder="اتركه فارغاً أو أدخل UID الصديق لربط الدعوة تلقائياً فور الإنشاء">
               </div>
             </div>
 
@@ -766,6 +875,13 @@
                 </div>
               </div>
 
+              <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 240px;">
+                  <label class="form-label">🎁 رمز دعوة صديق (اختياري — UID الداعي)</label>
+                  <input type="text" id="phone-invite-code" class="form-control" placeholder="اتركه فارغاً أو أدخل UID الصديق لربط الدعوة تلقائياً">
+                </div>
+              </div>
+
               <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
                 <button class="btn btn-outline" onclick="resetRegForm()">
                   رجوع
@@ -791,6 +907,52 @@
                 <button class="btn btn-outline btn-sm" onclick="resetRegForm()">
                   تسجيل رقم جديد ➕
                 </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ─── OPTION 3: LOGIN WITH ACCOUNT ID & PASSWORD (TYPE 10) ─── -->
+          <div id="view-pass-reg" style="display: none;">
+            <div style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.5rem;">
+              <h4 style="color: #C084FC; font-size: 1.05rem; margin-bottom: 0.45rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>🔑</span> تسجيل الدخول بالـ ID وكلمة المرور (Account Login - Type 10)
+              </h4>
+              <p style="font-size: 0.84rem; color: var(--text-muted); line-height: 1.6; margin: 0;">
+                استخدم معرّف الحساب (UID / ID) وكلمة المرور لتسجيل الدخول وحفظ الجلسة والتوكن تلقائياً في الأسطول.
+              </p>
+            </div>
+
+            <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+              <div class="form-group" style="flex: 1; min-width: 200px;">
+                <label class="form-label">معرّف الحساب (Account ID / UID)</label>
+                <input type="text" id="pass-account-id" class="form-control" placeholder="مثال: 610520969">
+              </div>
+              <div class="form-group" style="flex: 1; min-width: 200px;">
+                <label class="form-label">كلمة المرور (Password)</label>
+                <input type="password" id="pass-password" class="form-control" placeholder="أدخل كلمة المرور">
+              </div>
+            </div>
+
+            <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
+              <div class="form-group" style="flex: 1; min-width: 200px;">
+                <label class="form-label">اسم البوت التعريفي (اختياري - للتسمية التلقائية)</label>
+                <input type="text" id="pass-bot-name" class="form-control" placeholder="bot_X">
+              </div>
+            </div>
+
+            <button class="btn btn-primary" id="btn-pass-login" style="width: 100%; padding: 0.9rem;" onclick="submitPasswordLogin()">
+              <span>🔑</span> تسجيل الدخول وحفظ الحساب
+            </button>
+
+            <div id="pass-success-card" class="card" style="display: none; margin-top: 1.5rem; background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.3);">
+              <h4 style="color: #34D399; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>🎉</span> تم تسجيل الدخول بنجاح وحفظ الحساب!
+              </h4>
+              <div style="font-size: 0.88rem; line-height: 1.8;">
+                <div>اسم البوت: <b id="psucc-bot" style="color: var(--text-main);"></b></div>
+                <div>الاسم المستعار: <b id="psucc-nick" style="color: var(--text-main);"></b></div>
+                <div>الرقم التعريفي (UID): <b id="psucc-uid" style="color: var(--text-main);"></b></div>
+                <div>ملف الجلسة: <code id="psucc-file" style="color: #60A5FA;"></code></div>
               </div>
             </div>
           </div>
@@ -1899,11 +2061,11 @@
   </div>
 
   <!-- Modular Scripts Loaded in Order -->
-  <script src="{{ url_for('static', filename='js/api.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/state.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/bots.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/register.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/api.js') }}?v=20261225d"></script>
+  <script src="{{ url_for('static', filename='js/state.js') }}?v=20261225d"></script>
+  <script src="{{ url_for('static', filename='js/bots.js') }}?v=20261225d"></script>
+  <script src="{{ url_for('static', filename='js/profile.js') }}?v=20261225d"></script>
+  <script src="{{ url_for('static', filename='js/register.js') }}?v=20261225d"></script>
   <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
   <script src="{{ url_for('static', filename='js/phone-panel.js') }}"></script>
   <script src="{{ url_for('static', filename='js/rooms.js') }}"></script>

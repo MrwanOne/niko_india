@@ -138,6 +138,13 @@ const API = {
     });
   },
 
+  loginWithPassword(options = {}) {
+    return this._request('/api/login_password', {
+      method: 'POST',
+      body: JSON.stringify(options)
+    });
+  },
+
   // ─── Process & Extractor ───
   startProcess(type, roomId = '') {
     return this._request('/api/process/start', {
@@ -456,6 +463,40 @@ const API = {
       method: 'POST',
       body: JSON.stringify(payload)
     });
+  },
+
+  // ── أمان الحساب وكلمة المرور (Account Security & Password) ─────────────
+  sendSecurityOtp(bot, phone, zone = '91', fromSource = 2) {
+    return this._request('/api/profile/security/send_otp', {
+      method: 'POST',
+      body: JSON.stringify({ bot, phone, zone, from_source: fromSource })
+    });
+  },
+
+  bindAccountPhone(bot, phone, zone, verifyCode) {
+    return this._request('/api/profile/security/bind_phone', {
+      method: 'POST',
+      body: JSON.stringify({ bot, phone, zone, verify_code: verifyCode })
+    });
+  },
+
+  setAccountPassword(bot, verifyCode, newPwd, enablePwdLogin = true) {
+    return this._request('/api/profile/security/set_password', {
+      method: 'POST',
+      body: JSON.stringify({ bot, verify_code: verifyCode, new_pwd: newPwd, enable_pwd_login: enablePwdLogin })
+    });
+  },
+
+  updateAccountPwdStatus(bot, status) {
+    return this._request('/api/profile/security/pwd_status', {
+      method: 'POST',
+      body: JSON.stringify({ bot, status })
+    });
+  },
+
+  getAgencyOfficialLinks(bot) {
+    const q = bot ? `?bot=${encodeURIComponent(bot)}` : '';
+    return this._request(`/api/profile/agency/links${q}`);
   },
 
   // ── نشر ومشاركة المنشورات (Moments & Posts) ───────────────────────────

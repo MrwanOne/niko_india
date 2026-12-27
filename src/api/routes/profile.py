@@ -8,6 +8,7 @@ src/api/routes/profile.py — نقاط التحكم بالملف الشخصي و
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 import sys
@@ -23,6 +24,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from niko_chat import get_default_sender_client
+from niko_client import _session_file
 from src.api.routes.common import get_accounts_raw, save_accounts_raw
 from src.api.routes.logs import log_event
 from src.utils.logger import logger
@@ -701,5 +703,204 @@ async def api_profile_bind_invite(request: Request) -> Dict[str, Any]:
             log_event(f"❌ تعذر ربط كود الدعوة: {err}")
             logger.warning(f"❌ تعذر ربط كود الدعوة: {err}")
             return JSONResponse(status_code=400, content={"success": False, "message": err, "code": resp.code})
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "message": str(e)})
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# أمان الحساب: ربط الهاتف + تعيين/تغيير كلمة المرور + تفعيل الدخول بكلمة المرور
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+@router.post("/profile/security/send_otp")
+async def api_profile_security_send_otp(request: Request) -> Dict[str, Any]:
+    """إرسال رمز OTP لربط الهاتف أو تعيين/تغيير كلمة مرور الحساب."""
+    payload = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    data = payload or {}
+    bot_name = str(data.get("bot", "")).strip() or None
+    phone = str(data.get("phone", "")).strip().lstrip("+")
+    zone = str(data.get("zone", "91")).strip().lstrip("+") or "91"
+    try:
+        from_source = int(data.get("from_source", 2))
+    except (ValueError, TypeError):
+        from_source = 2
+
+    if not phone:
+        return JSONResponse(status_code=400, content={"success": False, "message": "يرجى إدخال رقم الهاتف أولاً"})
+
+    try:
+        client = await asyncio.to_thread(get_default_sender_client, bot_name)
+        log_event(f"📱 إرسال OTP أمان للحساب [{client.name}] إلى (+{zone}) {phone}...")
+        logger.info(f"📱 إرسال OTP أمان للحساب [{client.name}] إلى (+{zone}) {phone} (fromSource={from_source})...")
+        resp = await asyncio.to_thread(client.send_security_otp, phone, zone, from_source)
+        if resp.ok() or resp.code == 200:
+            logger.info(f"✅ تم إرسال OTP أمان بنجاح للحساب [{client.name}] (code={resp.code})")
+            return {"success": True, "code": resp.code, "message": resp.message or "تم إرسال رمز التحقق OTP بنجاح"}
+        err = format_niko_error(resp.code, resp.message)
+        logger.warning(f"❌ فشل إرسال OTP أمان للحساب [{client.name}]: code={resp.code}, msg={resp.message}")
+        return JSONResponse(status_code=400, content={"success": False, "code": resp.code, "message": err})
+    except Exception as e:
+        logger.error(f"❌ استثناء في send_security_otp: {e}")
+        return JSONResponse(status_code=500, content={"success": False, "message": str(e)})
+
+
+@router.post("/profile/security/bind_phone")
+async def api_profile_security_bind_phone(request: Request) -> Dict[str, Any]:
+    """ربط رقم هاتف بحساب قائم باستخدام رمز OTP وتحديث ملفات الجلسة المحلية."""
+    payload = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    data = payload or {}
+    bot_name = str(data.get("bot", "")).strip() or None
+    raw_phone = str(data.get("phone", "")).strip().lstrip("+")
+    zone = str(data.get("zone", "91")).strip().lstrip("+") or "91"
+    verify_code = str(data.get("verify_code", "") or data.get("otp", "") or data.get("code", "")).strip()
+
+    if not raw_phone or not verify_code:
+        return JSONResponse(status_code=400, content={"success": False, "message": "يرجى إدخال رقم الهاتف ورمز التحقق OTP"})
+
+    clean_phone = raw_phone[len(zone):] if (raw_phone.startswith(zone) and len(raw_phone) > len(zone)) else raw_phone
+
+    try:
+        client = await asyncio.to_thread(get_default_sender_client, bot_name)
+        log_event(f"🔗 ربط الهاتف (+{zone}) {clean_phone} بالحساب [{client.name}]...")
+        resp = await asyncio.to_thread(client.bind_phone, clean_phone, zone, verify_code)
+        if resp.ok() or resp.code == 200:
+            # حفظ رقم الهاتف محلياً في accounts.json و sessions/<bot>.json
+            try:
+                accs_root = await asyncio.to_thread(get_accounts_raw)
+                accs = accs_root.get("accounts", accs_root)
+                if client.name in accs and isinstance(accs[client.name], dict):
+                    accs[client.name].setdefault("credentials", {})["phone"] = clean_phone
+                    accs[client.name].setdefault("credentials", {})["zone"] = zone
+                    await asyncio.to_thread(save_accounts_raw, accs_root)
+                sp = _session_file(client.name)
+                if os.path.exists(sp):
+                    with open(sp, "r", encoding="utf-8") as sf:
+                        sd = json.load(sf)
+                    sd.setdefault("credentials", {})["phone"] = clean_phone
+                    sd.setdefault("credentials", {})["zone"] = zone
+                    with open(sp, "w", encoding="utf-8") as sf:
+                        json.dump(sd, sf, ensure_ascii=False, indent=2)
+            except Exception as sync_err:
+                logger.warning(f"تعذر تحديث رقم الهاتف محلياً: {sync_err}")
+
+            log_event(f"✅ تم ربط الهاتف (+{zone}) {clean_phone} بالحساب [{client.name}] بنجاح")
+            return {
+                "success": True,
+                "code": resp.code,
+                "message": "تم ربط رقم الهاتف بالحساب بنجاح!",
+                "phone": clean_phone,
+                "zone": zone,
+            }
+        err = format_niko_error(resp.code, resp.message)
+        return JSONResponse(status_code=400, content={"success": False, "code": resp.code, "message": err})
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "message": str(e)})
+
+
+@router.post("/profile/security/set_password")
+async def api_profile_security_set_password(request: Request) -> Dict[str, Any]:
+    """تعيين أو تغيير كلمة مرور الحساب للدخول بالـ ID وكلمة المرور مع خيار تفعيلها تلقائياً."""
+    payload = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    data = payload or {}
+    bot_name = str(data.get("bot", "")).strip() or None
+    verify_code = str(data.get("verify_code", "") or data.get("otp", "")).strip()
+    new_pwd = str(data.get("new_pwd", "") or data.get("password", "")).strip()
+    enable_pwd_login = bool(data.get("enable_pwd_login", True))
+
+    if not verify_code or not new_pwd:
+        return JSONResponse(status_code=400, content={"success": False, "message": "يرجى إدخال رمز التحقق OTP وكلمة المرور الجديدة"})
+    if len(new_pwd) < 6:
+        return JSONResponse(status_code=400, content={"success": False, "message": "كلمة المرور يجب أن تكون 6 أحرف/أرقام على الأقل"})
+
+    try:
+        client = await asyncio.to_thread(get_default_sender_client, bot_name)
+        log_event(f"🔐 تعيين كلمة مرور للحساب [{client.name}] (UID={client.uid})...")
+        resp = await asyncio.to_thread(client.change_account_password, verify_code, new_pwd)
+        if resp.ok() or resp.code == 200:
+            pwd_enabled = False
+            if enable_pwd_login:
+                try:
+                    st_resp = await asyncio.to_thread(client.update_pwd_status, 1)
+                    pwd_enabled = bool(st_resp.ok() or st_resp.code == 200)
+                except Exception:
+                    pwd_enabled = False
+            log_event(f"✅ تم تعيين كلمة المرور للحساب [{client.name}] بنجاح (UID={client.uid})")
+            return {
+                "success": True,
+                "code": resp.code,
+                "message": "تم تعيين كلمة المرور بنجاح! يمكنك الآن تسجيل الدخول بالـ ID وكلمة المرور.",
+                "uid": client.uid,
+                "pwd_login_enabled": pwd_enabled,
+            }
+        err = format_niko_error(resp.code, resp.message)
+        return JSONResponse(status_code=400, content={"success": False, "code": resp.code, "message": err})
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "message": str(e)})
+
+
+@router.get("/profile/agency/links")
+async def api_profile_agency_links(bot: Optional[str] = None) -> Dict[str, Any]:
+    """جلب روابط صفحات الوكالة الرسمية (كن وكيل / تغيير الوكالة / مركز البيانات) مصادَقة بتوكن الحساب."""
+    bot_name = (bot or "").strip() or None
+    fallbacks = {
+        "anchor_agency_apply": "https://video.nikoparty.com/web/niko/bcb25a25/#/become-agency/host-apply",
+        "link_my_agency": "https://video.nikoparty.com/web/niko/a055abd7/#/relationship-bind/join-agency-suc",
+        "link_join_agency": "https://video.nikoparty.com/web/niko/bcb25a25/#/relationship-bind/host-join-agency",
+        "link_data_center": "https://video.nikoparty.com/web/niko/a055abd7/#/new-data-center",
+        "invite_friends": "https://video.nikoparty.com/web/niko/d197f79a/#/invite-page",
+    }
+    try:
+        client = await asyncio.to_thread(get_default_sender_client, bot_name)
+        live_cfg: Dict[str, str] = {}
+        try:
+            live_cfg = await asyncio.to_thread(client.get_app_config, 0)
+        except Exception:
+            live_cfg = {}
+
+        def _pick(key: str) -> str:
+            raw = live_cfg.get(key) or fallbacks[key]
+            return client.build_authenticated_h5_url(raw)
+
+        return {
+            "success": True,
+            "bot": client.name,
+            "uid": client.uid,
+            "links": {
+                "become_agency": _pick("anchor_agency_apply"),
+                "change_agency": _pick("link_my_agency"),
+                "join_agency": _pick("link_join_agency"),
+                "data_center": _pick("link_data_center"),
+                "invite_friends": _pick("invite_friends"),
+            },
+        }
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"success": False, "message": str(e)})
+
+
+@router.post("/profile/security/pwd_status")
+async def api_profile_security_pwd_status(request: Request) -> Dict[str, Any]:
+    """تفعيل (1) أو تعطيل (0) تسجيل الدخول بكلمة المرور للحساب."""
+    payload = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    data = payload or {}
+    bot_name = str(data.get("bot", "")).strip() or None
+    try:
+        status_val = 1 if int(data.get("status", 1)) == 1 else 0
+    except (ValueError, TypeError):
+        status_val = 1
+
+    try:
+        client = await asyncio.to_thread(get_default_sender_client, bot_name)
+        resp = await asyncio.to_thread(client.update_pwd_status, status_val)
+        if resp.ok() or resp.code == 200:
+            label = "تفعيل" if status_val == 1 else "تعطيل"
+            log_event(f"🔐 تم {label} الدخول بكلمة المرور للحساب [{client.name}]")
+            return {
+                "success": True,
+                "code": resp.code,
+                "status": status_val,
+                "message": f"تم {label} تسجيل الدخول بكلمة المرور بنجاح!",
+            }
+        err = format_niko_error(resp.code, resp.message)
+        return JSONResponse(status_code=400, content={"success": False, "code": resp.code, "message": err})
     except Exception as e:
         return JSONResponse(status_code=500, content={"success": False, "message": str(e)})

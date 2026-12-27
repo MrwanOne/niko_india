@@ -23,6 +23,7 @@ from niko_register import (
     send_otp_detailed,
     verify_otp_and_login_detailed,
     register_quick,
+    login_with_password_detailed,
 )
 from niko_client import load_accounts, ACCOUNTS_FILE
 from src.api.routes.common import get_accounts_raw, save_accounts_raw
@@ -97,15 +98,19 @@ async def api_quick_register(request: Request) -> Dict[str, Any]:
     app_label = "Taka Lite 🌟" if app_name == "takalite" else "Niko Party 🎪"
     log_event(f"⚡ بدء التسجيل السريع / كزائر للبوت '{bot_name}' على [{app_label}] (دولة: {country_code}, جنس: {gender_label}, اسم: {nickname or 'تلقائي'}, تاريخ ميلاد: {birthday or 'افتراضي'}) ...")
     logger.info(f"⚡ بدء التسجيل السريع / كزائر للبوت '{bot_name}' على [{app_label}] (دولة: {country_code}, جنس: {gender_label}, اسم: {nickname or 'تلقائي'}, تاريخ ميلاد: {birthday or 'افتراضي'}) ...")
-    res = await asyncio.to_thread(
-        register_quick,
-        bot_name=bot_name,
-        nickname=nickname,
-        gender=gender,
-        birthday=birthday,
-        country_code=country_code,
-        app_name=app_name,
-    )
+    invite_code = str(payload.get("invite_code", "")).strip() or None
+    reg_kwargs: Dict[str, Any] = {
+        "bot_name": bot_name,
+        "nickname": nickname,
+        "gender": gender,
+        "birthday": birthday,
+        "country_code": country_code,
+        "app_name": app_name,
+    }
+    if invite_code:
+        reg_kwargs["invite_code"] = invite_code
+
+    res = await asyncio.to_thread(register_quick, **reg_kwargs)
 
     if res.get("success"):
         acc = res.get("account", {})
@@ -192,20 +197,67 @@ async def api_verify_otp(request: Request) -> Dict[str, Any]:
     gender_label = "ذكر 👦" if gender == 1 else "أنثى 👧"
     log_event(f"التحقق من OTP ({otp_code}) للبوت '{bot_name}' (جنس: {gender_label}, اسم: {nickname or 'تلقائي'}) ...")
     logger.info(f"التحقق من OTP ({otp_code}) للبوت '{bot_name}' (جنس: {gender_label}, اسم: {nickname or 'تلقائي'}) ...")
-    res = await asyncio.to_thread(
-        verify_otp_and_login_detailed,
-        phone=phone,
-        zone=zone,
-        otp_code=otp_code,
-        bot_name=bot_name,
-        nickname=nickname,
-        gender=gender,
-        birthday=birthday,
-    )
+    invite_code = str(payload.get("invite_code", "")).strip() or None
+    verify_kwargs: Dict[str, Any] = {
+        "phone": phone,
+        "zone": zone,
+        "otp_code": otp_code,
+        "bot_name": bot_name,
+        "nickname": nickname,
+        "gender": gender,
+        "birthday": birthday,
+    }
+    if invite_code:
+        verify_kwargs["invite_code"] = invite_code
+
+    res = await asyncio.to_thread(verify_otp_and_login_detailed, **verify_kwargs)
 
     if res.get("success"):
         acc = res.get("account", {})
         log_event(f"🎉 تم تسجيل الحساب بنجاح! UID={acc.get('uid')} | Nickname={acc.get('nickname')}")
         logger.info(f"🎉 تم تسجيل الحساب بنجاح! UID={acc.get('uid')} | Nickname={acc.get('nickname')}")
+
+    return res
+
+
+@router.post("/login_password")
+async def api_login_password(request: Request) -> Dict[str, Any]:
+    """تسجيل الدخول إلى حساب قائم باستخدام معرّف الحساب (ID / UID) وكلمة المرور (accountType=10)."""
+    payload = await request.json()
+    account_id = str(payload.get("account_id", "") or payload.get("uid", "")).strip()
+    password = str(payload.get("password", "")).strip()
+    bot_name = str(payload.get("bot_name", "")).strip().lower()
+    app_name = str(payload.get("app_name", "niko_in")).strip().lower()
+    if app_name not in ("niko_in", "takalite"):
+        app_name = "niko_in"
+    country_code = str(payload.get("country_code", "IN")).strip().upper() or "IN"
+
+    if not account_id or not password:
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "message": "يرجى إدخال معرّف الحساب (ID) وكلمة المرور"},
+        )
+
+    if not bot_name:
+        bot_name = await asyncio.to_thread(_suggest_next_bot_name)
+
+    log_event(f"🔑 محاولة تسجيل الدخول بالـ ID ({account_id}) وكلمة المرور للبوت '{bot_name}'...")
+    logger.info(f"🔑 محاولة تسجيل الدخول بالـ ID ({account_id}) وكلمة المرور للبوت '{bot_name}'...")
+    res = await asyncio.to_thread(
+        login_with_password_detailed,
+        account_id=account_id,
+        password=password,
+        bot_name=bot_name,
+        app_name=app_name,
+        country_code=country_code,
+    )
+
+    if res.get("success"):
+        acc = res.get("account", {})
+        log_event(f"🎉 تم تسجيل الدخول بنجاح! Bot={acc.get('name')} | UID={acc.get('uid')} | Nickname={acc.get('nickname')}")
+        logger.info(f"🎉 تم تسجيل الدخول بنجاح! Bot={acc.get('name')} | UID={acc.get('uid')} | Nickname={acc.get('nickname')}")
+    else:
+        log_event(f"❌ فشل تسجيل الدخول بكلمة المرور: {res.get('message')}")
+        logger.warning(f"❌ فشل تسجيل الدخول بكلمة المرور: {res.get('message')}")
 
     return res

@@ -1167,6 +1167,120 @@ class NikoClient:
             self.head_img = head_img
         return resp
 
+    def _security_sign(self) -> str:
+        """حساب توقيع طلبات الأمان (sendMessage / bindingPhone): MD5(packageAppId + appSecret)."""
+        if self.app_id == TAKALITE_APP_ID:
+            pkg_id, secret = TAKALITE_APP_ID, TAKALITE_APP_SECRET
+        else:
+            pkg_id, secret = self.app_id or NIKO_APP_ID, NIKO_APP_SECRET
+        return hashlib.md5((pkg_id + secret).encode("utf-8")).hexdigest().upper()
+
+    def send_security_otp(self, phone: str, zone: str, from_source: int = 2) -> NikoResponse:
+        """
+        إرسال رمز تحقق OTP لعمليات الأمان (ربط الهاتف أو تعيين/تغيير كلمة المرور).
+        المصدر: ApiUser.java (sendMessageCode) و NikoAccountInfoViewModel.java (fromSource=2)
+        """
+        clean_zone = str(zone).strip().lstrip("+")
+        raw_phone = str(phone).strip().lstrip("+")
+        clean_phone = raw_phone[len(clean_zone):] if (clean_zone and raw_phone.startswith(clean_zone) and len(raw_phone) > len(clean_zone)) else raw_phone
+        return self.call(
+            "user",
+            "v.u.sendMessage",
+            "sendMessage",
+            {
+                "sign": self._security_sign(),
+                "phone": clean_phone,
+                "zone": clean_zone,
+                "fromSource": int(from_source),
+            },
+        )
+
+    def bind_phone(self, phone: str, zone: str, verify_code: str) -> NikoResponse:
+        """
+        ربط رقم هاتف بحساب قائم باستخدام رمز OTP.
+        المصدر: ApiUser.java (bindingPhone: module=user, appId=v.u.bindingPhone, method=bindingPhone)
+        """
+        clean_zone = str(zone).strip().lstrip("+")
+        raw_phone = str(phone).strip().lstrip("+")
+        clean_phone = raw_phone[len(clean_zone):] if (clean_zone and raw_phone.startswith(clean_zone) and len(raw_phone) > len(clean_zone)) else raw_phone
+        return self.call(
+            "user",
+            "v.u.bindingPhone",
+            "bindingPhone",
+            {
+                "sign": self._security_sign(),
+                "code": str(verify_code).strip(),
+                "phone": clean_phone,
+                "zone": clean_zone,
+            },
+        )
+
+    def change_account_password(self, verify_code: str, new_pwd: str) -> NikoResponse:
+        """
+        تعيين أو تغيير كلمة مرور الحساب للدخول بالـ ID وكلمة المرور.
+        المصدر: ApiUser.java (changeAccountPassword: module=user, appId=v.u.changeAccountPassword)
+        """
+        return self.call(
+            "user",
+            "v.u.changeAccountPassword",
+            "changeAccountPassword",
+            {
+                "verifyCode": str(verify_code).strip(),
+                "newPwd": str(new_pwd).strip(),
+            },
+        )
+
+    def update_pwd_status(self, status: int = 1) -> NikoResponse:
+        """
+        تفعيل (1) أو تعطيل (0) تسجيل الدخول بكلمة المرور للحساب.
+        المصدر: ApiUser.java (updatePwdStatus: module=user, appId=v.u.updatePwdStatus)
+        """
+        return self.call(
+            "user",
+            "v.u.updatePwdStatus",
+            "updatePwdStatus",
+            {"status": int(status)},
+        )
+
+    def get_app_config(self, biz: int = 0) -> dict[str, str]:
+        """جلب إعدادات وروابط H5 الرسمية من السيرفر — v.ms.config (vivalive-ms)."""
+        resp = self.call("vivalive-ms", "v.ms.config", "config", {"biz": int(biz)})
+        cfg_map: dict[str, str] = {}
+        if resp.ok() and isinstance(resp.data, list):
+            for item in resp.data:
+                if isinstance(item, dict):
+                    k = str(item.get("key") or item.get("configKey") or "").strip()
+                    v = str(item.get("value") or item.get("configValue") or "").strip()
+                    if k:
+                        cfg_map[k] = v
+        return cfg_map
+
+    def build_authenticated_h5_url(self, url: str, role: int = 0) -> str:
+        """
+        بناء رابط صفحة H5 رسمية مصادَق بتوكن الحساب الحالي.
+        المصدر: NikoWebUrlConfigKt.java (getRealUrlNiko)
+        """
+        from urllib.parse import quote
+
+        clean_url = str(url or "").strip()
+        if not clean_url or not clean_url.startswith("http"):
+            return ""
+        sep = "&" if "?" in clean_url else "?"
+        app_id = self.app_id or IN_APP_ID_PRO
+        lang = getattr(self, "lang", "en") or "en"
+        qs = (
+            f"appId={quote(str(app_id), safe='')}"
+            f"&packageAppId={quote(str(app_id), safe='')}"
+            f"&uid={quote(str(self.uid or ''), safe='')}"
+            f"&userId={quote(str(self.user_id or ''), safe='')}"
+            f"&token={quote(str(self.token or ''), safe='')}"
+            f"&role={int(role)}"
+            f"&language={quote(str(lang), safe='')}"
+            f"&lang={quote(str(lang), safe='')}"
+            f"&appVersion={quote(str(APP_KEY), safe='')}"
+        )
+        return f"{clean_url}{sep}{qs}"
+
     def check_agency_bind(self) -> NikoResponse:
         """
         فحص هل الحساب مرتبط بوكالة مسبقاً وجلب بياناتها

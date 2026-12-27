@@ -190,6 +190,10 @@ function renderProfileView(p) {
   if (viewPhone) {
     viewPhone.textContent = p.phone ? `${p.phone_zone || ''} ${p.phone}` : 'غير مرتبط بهاتف';
   }
+  const secPhoneInput = document.getElementById('sec-bind-phone');
+  const secZoneInput = document.getElementById('sec-bind-zone');
+  if (secPhoneInput && p.phone) secPhoneInput.value = p.phone;
+  if (secZoneInput && p.phone_zone) secZoneInput.value = String(p.phone_zone).replace(/^\+/, '');
   if (viewBio) viewBio.textContent = p.description || 'لا توجد نبذة شخصية مسجلة';
 
   // ملء حقول المودال أيضاً مسبقاً
@@ -768,6 +772,148 @@ async function syncNicknames() {
   }
 }
 
+function showSecAlert(type, message) {
+  const box = document.getElementById('sec-alert');
+  const icon = document.getElementById('sec-alert-icon');
+  const msg = document.getElementById('sec-alert-msg');
+  if (box && icon && msg) {
+    box.className = `status-alert show ${type}`;
+    icon.innerText = type === 'success' ? '✅' : (type === 'error' ? '❌' : '⚠️');
+    msg.innerText = message;
+  }
+  if (typeof AppState !== 'undefined' && AppState.showToast) {
+    AppState.showToast(message, type === 'success' ? '✅' : '❌', false);
+  }
+}
+
+function _getSelectedProfileBot() {
+  const sel = document.getElementById('profile-bot-select');
+  return sel ? sel.value : '';
+}
+
+async function submitSecuritySendOtp(purpose) {
+  const bot = _getSelectedProfileBot();
+  if (!bot) {
+    showSecAlert('error', 'يرجى اختيار حساب أولاً');
+    return;
+  }
+  let phone = (document.getElementById('sec-bind-phone')?.value || '').trim();
+  let zone = (document.getElementById('sec-bind-zone')?.value || '91').trim().replace(/^\+/, '') || '91';
+  if (purpose === 'pwd' && !phone && currentProfileData?.phone) {
+    phone = String(currentProfileData.phone).trim();
+    zone = String(currentProfileData.phone_zone || zone).replace(/^\+/, '') || '91';
+  }
+  if (!phone) {
+    showSecAlert('error', 'يرجى إدخال رقم الهاتف أولاً (أو ربط هاتف بالحساب)');
+    return;
+  }
+  const btnId = purpose === 'pwd' ? 'btn-sec-send-pwd-otp' : 'btn-sec-send-bind-otp';
+  const btn = document.getElementById(btnId);
+  const origText = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '⏳ جاري الإرسال...';
+  }
+  try {
+    const res = (typeof API !== 'undefined' && typeof API.sendSecurityOtp === 'function')
+      ? await API.sendSecurityOtp(bot, phone, zone, 2)
+      : await fetch('/api/profile/security/send_otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bot, phone, zone, from_source: 2 })
+        }).then(r => r.json());
+    if (res.success) {
+      showSecAlert('success', `تم إرسال رمز OTP إلى (+${zone}) ${phone} — أدخل الرمز الآن.`);
+    } else {
+      showSecAlert('error', `${res.message || 'فشل إرسال رمز OTP'}${res.code ? ` (كود: ${res.code})` : ''}`);
+    }
+  } catch (e) {
+    showSecAlert('error', 'خطأ في الاتصال: ' + e);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origText;
+    }
+  }
+}
+
+async function submitBindPhone() {
+  const bot = _getSelectedProfileBot();
+  const phone = (document.getElementById('sec-bind-phone')?.value || '').trim();
+  const zone = (document.getElementById('sec-bind-zone')?.value || '91').trim().replace(/^\+/, '') || '91';
+  const otp = (document.getElementById('sec-bind-otp')?.value || '').trim();
+  if (!bot || !phone || !otp) {
+    showSecAlert('error', 'يرجى إدخال رقم الهاتف ورمز التحقق OTP');
+    return;
+  }
+  const btn = document.getElementById('btn-sec-bind-phone');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await API.bindAccountPhone(bot, phone, zone, otp);
+    if (res.success) {
+      showSecAlert('success', res.message || 'تم ربط رقم الهاتف بنجاح!');
+      if (typeof loadBotProfile === 'function') await loadBotProfile(bot);
+    } else {
+      showSecAlert('error', res.message || 'فشل ربط رقم الهاتف');
+    }
+  } catch (e) {
+    showSecAlert('error', 'خطأ في الاتصال: ' + e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function submitSetAccountPassword() {
+  const bot = _getSelectedProfileBot();
+  const otp = (document.getElementById('sec-pwd-otp')?.value || '').trim();
+  const newPwd = (document.getElementById('sec-new-pwd')?.value || '').trim();
+  const enableLogin = Boolean(document.getElementById('sec-enable-pwd-login')?.checked ?? true);
+  if (!bot || !otp || !newPwd) {
+    showSecAlert('error', 'يرجى إدخال رمز OTP وكلمة المرور الجديدة');
+    return;
+  }
+  if (newPwd.length < 6) {
+    showSecAlert('error', 'كلمة المرور يجب أن تكون 6 أحرف/أرقام على الأقل');
+    return;
+  }
+  const btn = document.getElementById('btn-sec-set-pwd');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await API.setAccountPassword(bot, otp, newPwd, enableLogin);
+    if (res.success) {
+      showSecAlert('success', `${res.message} (UID: ${res.uid || ''})`);
+      const pwdEl = document.getElementById('sec-new-pwd');
+      const otpEl = document.getElementById('sec-pwd-otp');
+      if (pwdEl) pwdEl.value = '';
+      if (otpEl) otpEl.value = '';
+    } else {
+      showSecAlert('error', res.message || 'فشل تعيين كلمة المرور');
+    }
+  } catch (e) {
+    showSecAlert('error', 'خطأ في الاتصال: ' + e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function submitTogglePwdStatus(statusVal) {
+  const bot = _getSelectedProfileBot();
+  if (!bot) {
+    showSecAlert('error', 'يرجى اختيار حساب أولاً');
+    return;
+  }
+  try {
+    const res = await API.updateAccountPwdStatus(bot, statusVal);
+    if (res.success) {
+      showSecAlert('success', res.message || 'تم تحديث حالة الدخول بكلمة المرور');
+    } else {
+      showSecAlert('error', res.message || 'تعذر تحديث حالة الدخول بكلمة المرور');
+    }
+  } catch (e) {
+    showSecAlert('error', 'خطأ في الاتصال: ' + e);
+  }
+}
+
 window.initProfileTab = initProfileTab;
 window.loadBotProfile = loadBotProfile;
 window.saveProfileBasicInfo = saveProfileBasicInfo;
@@ -786,3 +932,29 @@ window.closeBindAgencyModal = closeBindAgencyModal;
 window.submitBindAgencyDirect = submitBindAgencyDirect;
 window.copyFullHostInvite = copyFullHostInvite;
 window.syncNicknames = syncNicknames;
+window.submitSecuritySendOtp = submitSecuritySendOtp;
+window.submitBindPhone = submitBindPhone;
+window.submitSetAccountPassword = submitSetAccountPassword;
+async function openAgencyOfficialPage(kind) {
+  const bot = _getSelectedProfileBot();
+  if (!bot) {
+    AppState.showToast('يرجى اختيار حساب أولاً', '⚠️', false);
+    return;
+  }
+  try {
+    const res = (typeof API !== 'undefined' && typeof API.getAgencyOfficialLinks === 'function')
+      ? await API.getAgencyOfficialLinks(bot)
+      : await fetch(`/api/profile/agency/links?bot=${encodeURIComponent(bot)}`).then(r => r.json());
+    const url = res?.links?.[kind];
+    if (res?.success && url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } else {
+      AppState.showToast(res?.message || 'تعذر فتح الصفحة الرسمية للوكالة', '❌', false);
+    }
+  } catch (e) {
+    AppState.showToast('خطأ في الاتصال: ' + e, '❌', false);
+  }
+}
+
+window.submitTogglePwdStatus = submitTogglePwdStatus;
+window.openAgencyOfficialPage = openAgencyOfficialPage;
