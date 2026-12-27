@@ -154,6 +154,19 @@ sniper:
   double_recv_attempts: 8     # أقصى عدد محاولات استلام مزدوج
   pre_follow_window_min: 7.0  # نافذة المتابعة المسبقة (ثوانٍ قبل الفتح)
   pre_follow_window_max: 22.0
+  # ── الاقتناص المبكر المتدرج المرن (Adaptive Split-Wave Early Claim) ────────
+  early_claim_enabled: true        # تفعيل الاستلام المبكر بنسبة مرنة في آخر 1-2 ثانية
+  early_claim_adaptive: true       # تكييف النسبة (نصف البوتات الشغالة) والتوقيت تلقائياً
+  early_claim_ratio: 0.50          # نصف البوتات الشغالة للموجة المبكرة والنصف الآخر عند الصفر
+  early_claim_max_bots: 5          # الحد الأقصى الآمن لعدد البوتات المبكرة في الحقيبة الواحدة
+  early_claim_lead_min_s: 0.9      # أقل توقيت قبل انتهاء العداد (ثانية)
+  early_claim_lead_max_s: 2.0      # أقصى توقيت قبل انتهاء العداد (ثانيتان)
+  early_claim_apply_to_rain: true  # تطبيقه على مطر الكوينز أيضاً
+  early_claim_rotate_bots: true    # تدوير عشوائي لحسابات الموجة المبكرة لمنع النمط الثابت
+  early_claim_fair_rotation: true  # تدوير عادل يضمن أخذ كل بوت شغال نصيبه قبل الفتح
+  rain_pre_click_enabled: true     # بدء نقر المطر قبل نزوله بـ 1-2 ثانية عند وجود عداد
+  rain_pre_click_lead_min_s: 1.0   # أقل توقيت استباقي لنقر المطر قبل بدئه
+  rain_pre_click_lead_max_s: 2.0   # أقصى توقيت استباقي لنقر المطر قبل بدئه
 
 timing:
   offset_ms: 50.0             # تعويض زمني للمؤقت الدقيق

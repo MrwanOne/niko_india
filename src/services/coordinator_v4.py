@@ -546,6 +546,15 @@ class CoordinatorV4:
         print(f"⚡ كتائب متزامنة: غرفتان بالتوازي (Max Concurrent Rooms = 2)")
         print(f"🛡️ حماية الشبكة: تمويه غاوسي، تباعد بشري، ومتابعة مسبقة")
         print(f"⏱️ دقة التوقيت: مؤقت الميلي ثانية مع تعويض انزياح السيرفر Δt")
+        if self.sniper and self.sniper.early_claim_enabled:
+            ec = self.sniper.get_early_claim_summary(active_bots=len(sorted_clients))
+            mode_lbl = "مرن تلقائياً" if ec["adaptive"] else "ثابت"
+            rot_lbl = "تدوير عادل" if ec["fair_rotation"] else "عشوائي"
+            rain_lbl = " + نقر مطر استباقي" if ec["rain_pre_click"] else ""
+            print(
+                f"🚀 الاقتناص المبكر ({mode_lbl}): {ec['early_count']}/{ec['active_bots']} بوت "
+                f"قبل الصفر بـ {ec['lead_min_s']}–{ec['lead_max_s']}s ({rot_lbl}{rain_lbl})"
+            )
         print("─" * 72)
         print("اضغط Ctrl+C للإيقاف النظيف وحفظ الجلسات وعرض تقرير الأرباح في أي وقت.\n")
 

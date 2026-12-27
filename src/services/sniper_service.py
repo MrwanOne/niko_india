@@ -138,7 +138,9 @@ class ClaimResult:
     packet_id: str
     room_id: str
     total_coins: int = 0
-    claimed_by: dict[str, int] = field(default_factory=dict)  # bot_name -> coins
+    claimed_by: dict[str, int] = field(default_factory=dict)        # bot_name -> coins
+    early_claimed_by: dict[str, int] = field(default_factory=dict)  # bot_name -> early-wave coins
+    early_lead_s: float = 0.0
     doubled_coins: int = 0
     is_rain: bool = False
     duration_ms: float = 0.0
@@ -180,6 +182,26 @@ class SniperService:
         self.double_recv_attempts = int(get("sniper.double_recv_attempts", 8))
         self.pre_follow_window_min = float(get("sniper.pre_follow_window_min", 7.0))
         self.pre_follow_window_max = float(get("sniper.pre_follow_window_max", 22.0))
+
+        # إعدادات الاقتناص المبكر المتدرج المرن (Adaptive Split-Wave Early Claim)
+        self.early_claim_enabled = bool(get("sniper.early_claim_enabled", True))
+        self.early_claim_adaptive = bool(get("sniper.early_claim_adaptive", True))
+        self.early_claim_ratio = max(0.0, min(1.0, float(get("sniper.early_claim_ratio", 0.50))))
+        self.early_claim_max_bots = max(1, int(get("sniper.early_claim_max_bots", 5)))
+        self.early_lead_min_s = max(0.0, float(get("sniper.early_claim_lead_min_s", 0.9)))
+        self.early_lead_max_s = max(self.early_lead_min_s, float(get("sniper.early_claim_lead_max_s", 2.0)))
+        self.early_claim_apply_to_rain = bool(get("sniper.early_claim_apply_to_rain", True))
+        self.early_claim_rotate_bots = bool(get("sniper.early_claim_rotate_bots", True))
+        self.early_claim_fair_rotation = bool(get("sniper.early_claim_fair_rotation", True))
+        self.rain_pre_click_enabled = bool(get("sniper.rain_pre_click_enabled", True))
+        self.rain_pre_click_lead_min_s = max(0.0, float(get("sniper.rain_pre_click_lead_min_s", 1.0)))
+        self.rain_pre_click_lead_max_s = max(
+            self.rain_pre_click_lead_min_s,
+            float(get("sniper.rain_pre_click_lead_max_s", 2.0)),
+        )
+
+        # تتبع عدّاد المشاركات المبكرة لكل بوت لضمان التدوير العادل (Fair Rotation)
+        self._early_claim_counts: dict[str, int] = {}
 
         # تتبع المهام المتزامنة
         self._running = False
@@ -349,7 +371,24 @@ class SniperService:
             # دخول الغرفة بتمويه بشري سريع
             await self._enter_room(squad, rid, candidate.title)
 
-            # تنفيذ اقتناص المطر فوراً
+            # إذا كان للمطر عداد تنازلي قبل النزول: ننتظر حتى آخر 1-2s قبل البداية ثم ننقر مبكراً
+            if top_pkt.open_in > 0:
+                fetch_time = candidate.discovered_at
+                rem_rain = max(0.0, top_pkt.open_in - (time.time() - fetch_time))
+                if self.rain_pre_click_enabled:
+                    rain_lead = random.uniform(self.rain_pre_click_lead_min_s, self.rain_pre_click_lead_max_s)
+                    if rem_rain > rain_lead:
+                        logger.info(
+                            "SniperService: انتظار النقر الاستباقي قبل نزول المطر",
+                            room_id=rid,
+                            rem_s=round(rem_rain, 2),
+                            lead_s=round(rain_lead, 2),
+                        )
+                        await self.timer.wait_until_open(max(0.0, top_pkt.open_in - rain_lead), fetch_time=fetch_time)
+                elif rem_rain > 0.05:
+                    await self.timer.wait_until_open(top_pkt.open_in, fetch_time=fetch_time)
+
+            # تنفيذ اقتناص المطر (فوري عند الصفر أو استباقي قبل النزول بـ 1-2s)
             res = await self._claim_packet(squad, top_pkt, rid)
             results.append(res)
 
@@ -528,21 +567,37 @@ class SniperService:
                 if packet.is_follow and self.pre_follow_window_min <= rem_time <= self.pre_follow_window_max:
                     await self._pre_follow(squad, packet)
 
-                # تدفئة اتصالات الشبكة قبل الفتح بـ 3 ثوانٍ
-                if rem_time > self.warmup_mgr.warmup_before_s:
-                    sleep_time = rem_time - self.warmup_mgr.warmup_before_s
+                # تدفئة اتصالات الشبكة قبل الفتح (وقبل الموجة المبكرة بـ 1s على الأقل)
+                warmup_lead = max(
+                    self.warmup_mgr.warmup_before_s,
+                    (self.early_lead_max_s + 1.0) if self.early_claim_enabled else 0.0,
+                )
+                if rem_time > warmup_lead:
+                    sleep_time = rem_time - warmup_lead
                     await asyncio.sleep(sleep_time)
                     await self.warmup_mgr.warmup_squad(squad)
 
-                # الانتظار الدقيق للحظة الفتح عبر PrecisionTimer
-                await self.timer.wait_until_open(packet.open_in, fetch_time=fetch_time)
+                # تنفيذ الاقتناص: إما على موجتين (مبكرة في آخر 1-2s + طبيعية عند الصفر) أو موجة واحدة
+                rem_after_warmup = max(0.0, packet.open_in - (time.time() - fetch_time))
+                should_early_split = (
+                    self.early_claim_enabled
+                    and self.early_claim_ratio > 0.0
+                    and (not packet.is_rain or self.early_claim_apply_to_rain)
+                    and rem_after_warmup > 0.25
+                )
 
-                # هامش أمان طفيف (0.35s) لحقائب غير المطر لتفادي استباق ساعة السيرفر (3015200)
-                if not packet.is_rain:
-                    await asyncio.sleep(0.35)
-
-                # تنفيذ الاقتناص الفعلي للحقيبة
-                res = await self._claim_packet(squad, packet, rid)
+                if should_early_split:
+                    res = await self._claim_packet(
+                        squad,
+                        packet,
+                        rid,
+                        fetch_time=fetch_time,
+                        use_early_split=True,
+                    )
+                else:
+                    # الانتظار الدقيق للحظة الفتح عبر PrecisionTimer
+                    await self.timer.wait_until_open(packet.open_in, fetch_time=fetch_time)
+                    res = await self._claim_packet(squad, packet, rid)
                 results.append(res)
 
                 # فترة استرخاء طبيعية بعد الاستلام (Post-claim dwell)
@@ -565,41 +620,135 @@ class SniperService:
 
         return results
 
-    # ── 4. اقتناص حقيبة واحدة بكافة الشروط ───────────────────────────────────
+    # ── 4. اقتناص حقيبة واحدة بكافة الشروط (مع دعم الموجتين المبكرة والطبيعية) ──
 
-    async def _claim_packet(
+    def compute_early_claim_policy(
+        self,
+        squad_size: int,
+        active_bots: Optional[int] = None,
+    ) -> tuple[int, float, float]:
+        """
+        حساب سياسة الاقتناص المبكر المرنة بناءً على عدد البوتات الشغالة (active_bots)
+        بحيث تأخذ الموجة الاستباقية نصف البوتات الشغالة مع سقف أمان يمنع استنزاف الحقيبة.
+
+        Returns:
+            (early_count, lead_min_s, lead_max_s)
+        """
+        if squad_size <= 0 or not self.early_claim_enabled or self.early_claim_ratio <= 0.0:
+            return 0, self.early_lead_min_s, self.early_lead_max_s
+
+        if squad_size == 1:
+            lead_min = max(self.early_lead_min_s, 0.9)
+            lead_max = min(self.early_lead_max_s, 1.5)
+            return 1, lead_min, max(lead_min, lead_max)
+
+        fleet = active_bots if active_bots is not None else max(squad_size, self.pool.active_count)
+
+        if self.early_claim_adaptive:
+            if fleet <= 3:
+                lead_min, lead_max = 0.9, 1.6
+            elif fleet <= 7:
+                lead_min, lead_max = 1.0, 1.8
+            elif fleet <= 10:
+                lead_min, lead_max = 1.0, 2.0
+            else:
+                lead_min, lead_max = 1.1, 2.0
+
+            lead_min = max(self.early_lead_min_s, min(lead_min, self.early_lead_max_s))
+            lead_max = max(lead_min, min(lead_max, self.early_lead_max_s))
+            early_count = max(1, min(squad_size - 1, self.early_claim_max_bots, squad_size // 2))
+            return early_count, lead_min, lead_max
+
+        ratio = self.early_claim_ratio
+        effective_cap = self.early_claim_max_bots if self.early_claim_ratio < 1.0 else squad_size
+        lead_min = self.early_lead_min_s
+        lead_max = self.early_lead_max_s
+
+        if ratio >= 1.0:
+            return squad_size, lead_min, lead_max
+
+        raw_count = int(round(squad_size * ratio))
+        early_count = max(1, min(squad_size - 1, effective_cap, raw_count))
+        return early_count, lead_min, lead_max
+
+    def get_early_claim_summary(self, active_bots: Optional[int] = None) -> dict[str, Any]:
+        """ملخص السياسة النشطة للاقتناص المبكر لعرضه في بانر المنسق والسجلات."""
+        fleet = active_bots if active_bots is not None else self.pool.active_count
+        early_count, lead_min, lead_max = self.compute_early_claim_policy(fleet, active_bots=fleet)
+        return {
+            "enabled": self.early_claim_enabled,
+            "adaptive": self.early_claim_adaptive,
+            "active_bots": fleet,
+            "early_count": early_count,
+            "normal_count": max(0, fleet - early_count),
+            "lead_min_s": round(lead_min, 2),
+            "lead_max_s": round(lead_max, 2),
+            "fair_rotation": self.early_claim_fair_rotation,
+            "rain_pre_click": self.rain_pre_click_enabled,
+        }
+
+    def _split_early_wave(
         self,
         squad: list[AsyncNikoClient],
+    ) -> tuple[list[AsyncNikoClient], list[AsyncNikoClient]]:
+        """
+        تقسيم الكتيبة إلى موجتين بناءً على السياسة المرنة لعدد البوتات الشغالة:
+        - early_squad: بوتات الموجة المبكرة (بتدوير عادل لضمان أخذ كل بوت نصيبه).
+        - normal_squad: بقية الكتيبة تنطلق عند الصفر الطبيعي.
+        """
+        if not squad or not self.early_claim_enabled or self.early_claim_ratio <= 0.0:
+            return [], list(squad)
+
+        early_count, _, _ = self.compute_early_claim_policy(len(squad))
+        if early_count <= 0:
+            return [], list(squad)
+
+        ordered = list(squad)
+        if self.early_claim_fair_rotation and len(ordered) > 1:
+            ordered.sort(key=lambda b: (self._early_claim_counts.get(b.name, 0), random.random()))
+        elif self.early_claim_rotate_bots and len(ordered) > 1:
+            random.shuffle(ordered)
+
+        if early_count >= len(ordered):
+            early_squad, normal_squad = ordered, []
+        else:
+            early_squad, normal_squad = ordered[:early_count], ordered[early_count:]
+
+        for b in early_squad:
+            self._early_claim_counts[b.name] = self._early_claim_counts.get(b.name, 0) + 1
+
+        return early_squad, normal_squad
+
+    async def _execute_claim_wave(
+        self,
+        wave_squad: list[AsyncNikoClient],
         packet: Packet,
         room_id: str,
-    ) -> ClaimResult:
-        """اقتناص حقيبة واحدة وفق بروتوكولها المحدد مع الاستلام المزدوج وحفظ الأرباح."""
+        result: ClaimResult,
+        exhausted_event: asyncio.Event,
+        rain_clicks_sent: list[tuple[AsyncNikoClient, int]],
+        room_used_messages: set[str],
+        is_early_wave: bool = False,
+        skip_scout_probe: bool = False,
+    ) -> None:
+        """تنفيذ موجة اقتناص واحدة (مبكرة أو طبيعية) لجميع أنواع الحقائب."""
+        if not wave_squad or exhausted_event.is_set():
+            return
+
         pid = packet.packet_id
-        self.claimed_ids.add(pid)
-        t_start = time.perf_counter()
 
-        result = ClaimResult(
-            packet_id=pid,
-            room_id=room_id,
-            is_rain=packet.is_rain,
-        )
-
-        exhausted_event = asyncio.Event()
-
-        cond_label = {0: "عام🟢", 1: "متابعة🔵", 2: "رسالة🟡", -1: "🌧️مطر"}.get(packet.condition, "حقيبة🎁")
-        if not packet.is_rain:
-            print(f"🎯 [غرفة: {room_id}] بدء اقتناص [{cond_label}] {pid[:16]}... | {packet.amount:,} Coins (الكتيبة: {len(squad)} بوت)")
+        def _record_hit(bot_name: str, amount: int) -> None:
+            result.claimed_by[bot_name] = result.claimed_by.get(bot_name, 0) + amount
+            if is_early_wave:
+                result.early_claimed_by[bot_name] = result.early_claimed_by.get(bot_name, 0) + amount
+            result.total_coins += amount
+            self._record_earning(bot_name, room_id, pid, amount)
 
         # ── أ) مطر الكوينز ──────────────────────────────────────────────────
         if packet.is_rain:
-            print(f"\n🌧️ ⚡ [غرفة: {room_id}] رصد مطر كوينز نشط! انطلاق الكتيبة ({len(squad)} بوت) للاقتناص الفوري...")
-
-            # تتبع البوتات التي نجحت في رفع النقرات لاستعلام الأرباح لاحقاً
-            rain_clicks_sent: list[tuple[AsyncNikoClient, int]] = []
-
             async def _rain_worker(rank: int, acc: AsyncNikoClient) -> None:
                 try:
-                    stagger = get_stagger_delay(rank, len(squad))
+                    stagger = get_stagger_delay(rank, len(wave_squad))
                     await asyncio.sleep(stagger)
 
                     # محاكاة نقرات بشرية كاملة للحقائب:
@@ -610,80 +759,67 @@ class SniperService:
 
                     r = await acc.submit_rain(room_id, pid, clicks=valid_clicks)
                     if r.ok():
-                        print(f"   🌧️ [{acc.name}] {valid_clicks} نقرة صحيحة (إجمالي {raw_clicks})")
                         rain_clicks_sent.append((acc, valid_clicks))
-                        # مطابقة تطبيق أندرويد الأصلي: لا استعلامات تكرارية (No polling)
-                        # الاستعلام المؤجل يتم كـ Background Task مجمع بعد انتهاء مدة المطر بالكامل
-                        # حتى لا يؤخر البوتات أو يعطل رادار المنسق إطلاقاً
+                        logger.info(
+                            "SniperService: تم رفع نقرات المطر",
+                            bot=acc.name,
+                            room_id=room_id,
+                            valid_clicks=valid_clicks,
+                            raw_clicks=raw_clicks,
+                            early_wave=is_early_wave,
+                        )
                     else:
                         logger.warning("فشل نقر المطر", bot=acc.name, msg=r.message)
                 except Exception as e:
                     logger.debug("SniperService: خطأ في نقر المطر للحساب", bot=acc.name, error=str(e))
 
-            await asyncio.gather(*[_rain_worker(i, acc) for i, acc in enumerate(squad)], return_exceptions=True)
-            self.total_rain_packets += 1
-            # مطابقة تامة لتطبيق أندرويد الأصلي:
-            # بعد إرسال النقرات تكتمل مهمة ضربة المطر وتتحرر الحسابات فوراً دون أي انتظار
-            # لا استعلامات تكرارية ولا استعلام متأخر يسبب أي تأخير أو حظر للغرف الأخرى
-            print(f"✅ 🌧️ [غرفة: {room_id}] تم رفع نقرات الكتيبة بنجاح، وتحرير الأسطول فوراً لاقتناص الغرف التالية 🚀\n")
+            await asyncio.gather(*[_rain_worker(i, acc) for i, acc in enumerate(wave_squad)], return_exceptions=True)
 
-            # ── استعلام خلفي منفصل تماماً لحساب أرباح كل بوت (Non-blocking Task) ──
-            # يُطلق بعد تحرير الأسطول مباشرة ولا يؤثر على المسح أو اقتناص أي غرفة أخرى
-            if rain_clicks_sent:
-                asyncio.create_task(
-                    self._background_rain_resolve(rain_clicks_sent, room_id, pid),
-                    name=f"sniper_rain_resolve_{room_id}",
-                )
-
-        # ── ب) شرط إرسال رسالة (Scout Probe Protocol) ───────────────────────
+        # ── ب) شرط إرسال رسالة (Scout Probe Protocol + تنويع الرسائل) ────────
         elif packet.is_message:
             if room_id in self.closed_rooms:
                 logger.warning("SniperService: الشات مغلق مسبقاً — تم تخطي الحقيبة", room_id=room_id)
-                return result
+                return
 
-            # مجموعة لتتبع الرسائل المستخدمة داخل هذه الغرفة لمنع أي تكرار بين الحسابات
-            room_used_messages: set[str] = set()
+            remaining_squad = wave_squad
+            if not skip_scout_probe:
+                scout = wave_squad[0]
+                test_msg = self._msg_picker.pick(scout, room_used_messages)
+                rm_test = await scout.send_room_message(room_id, test_msg)
 
-            # البوت الأول (المستطلع) يرسل رسالة فحص واحدة أولاً
-            scout = squad[0]
-            test_msg = self._msg_picker.pick(scout, room_used_messages)
-            rm_test = await scout.send_room_message(room_id, test_msg)
+                is_chat_closed = False
+                msg_err_str = str(rm_test.message).lower()
+                if not rm_test.ok():
+                    if (
+                        rm_test.code in (3015203, -100)
+                        or "room public msg close" in msg_err_str
+                        or "connectionreset" in msg_err_str
+                        or "connection aborted" in msg_err_str
+                        or "10054" in msg_err_str
+                    ):
+                        is_chat_closed = True
 
-            is_chat_closed = False
-            msg_err_str = str(rm_test.message).lower()
-            if not rm_test.ok():
-                if (
-                    rm_test.code in (3015203, -100)
-                    or "room public msg close" in msg_err_str
-                    or "connectionreset" in msg_err_str
-                    or "connection aborted" in msg_err_str
-                    or "10054" in msg_err_str
-                ):
-                    is_chat_closed = True
-
-            if is_chat_closed:
-                self.closed_rooms.add(room_id)
-                logger.warning("SniperService: كشف مبكر — شات الغرفة مغلق، تم التخطي فوراً", room_id=room_id)
-                return result
-
-            # المستطلع يستلم أولاً
-            await asyncio.sleep(random.uniform(0.12, 0.22))
-            r_scout = await scout.receive_packet(pid, is_message_packet=True, public_msg_content=test_msg)
-            if r_scout.ok() and isinstance(r_scout.data, dict):
-                amt = int(r_scout.data.get("amount", 0) or 0)
-                if amt > 0:
-                    result.claimed_by[scout.name] = amt
-                    result.total_coins += amt
-                    self._record_earning(scout.name, room_id, pid, amt)
-                else:
+                if is_chat_closed:
+                    self.closed_rooms.add(room_id)
                     exhausted_event.set()
-            elif r_scout.code in (30020101, 30020103, 3015200):
-                exhausted_event.set()
+                    logger.warning("SniperService: كشف مبكر — شات الغرفة مغلق، تم التخطي فوراً", room_id=room_id)
+                    return
 
-            # بقية الكتيبة تكمل بأمان
-            remaining_squad = squad[1:]
+                await asyncio.sleep(random.uniform(0.12, 0.22))
+                r_scout = await scout.receive_packet(pid, is_message_packet=True, public_msg_content=test_msg)
+                if r_scout.ok() and isinstance(r_scout.data, dict):
+                    amt = int(r_scout.data.get("amount", 0) or 0)
+                    if amt > 0:
+                        _record_hit(scout.name, amt)
+                    else:
+                        exhausted_event.set()
+                elif r_scout.code in (30020101, 30020103, 3015200):
+                    exhausted_event.set()
+
+                remaining_squad = wave_squad[1:]
+
             if remaining_squad and not exhausted_event.is_set():
-                async def _msg_and_claim(rank: int, acc: AsyncNikoClient):
+                async def _msg_and_claim(rank: int, acc: AsyncNikoClient) -> None:
                     try:
                         stagger = get_stagger_delay(rank, len(remaining_squad))
                         await asyncio.sleep(stagger)
@@ -704,9 +840,7 @@ class SniperService:
                         if r.ok() and isinstance(r.data, dict):
                             amt = int(r.data.get("amount", 0) or 0)
                             if amt > 0:
-                                result.claimed_by[acc.name] = amt
-                                result.total_coins += amt
-                                self._record_earning(acc.name, room_id, pid, amt)
+                                _record_hit(acc.name, amt)
                             else:
                                 exhausted_event.set()
                         else:
@@ -721,15 +855,14 @@ class SniperService:
         else:
             sender_key = f"{packet.sender_app_id}:{packet.sender_user_id}"
 
-            async def _claim_worker(rank: int, acc: AsyncNikoClient):
+            async def _claim_worker(rank: int, acc: AsyncNikoClient) -> None:
                 try:
-                    stagger = get_stagger_delay(rank, len(squad))
+                    stagger = get_stagger_delay(rank, len(wave_squad))
                     await asyncio.sleep(stagger)
 
                     if exhausted_event.is_set():
                         return
 
-                    # إذا كانت الحقيبة تتطلب متابعة
                     if packet.is_follow and packet.sender_app_id and packet.sender_user_id:
                         bot_follows = self._followed_anchors.setdefault(acc.name, set())
                         if sender_key not in bot_follows:
@@ -744,31 +877,112 @@ class SniperService:
                     if r.ok() and isinstance(r.data, dict):
                         amt = int(r.data.get("amount", 0) or 0)
                         if amt > 0:
-                            result.claimed_by[acc.name] = amt
-                            result.total_coins += amt
-                            self._record_earning(acc.name, room_id, pid, amt)
+                            _record_hit(acc.name, amt)
                         else:
                             exhausted_event.set()
                     else:
-                        # إعادة محاولة عند خطأ عدم الجاهزية 3015200
                         if r.code == 3015200:
                             await asyncio.sleep(0.35)
                             r2 = await acc.receive_packet(pid, is_message_packet=False)
                             if r2.ok() and isinstance(r2.data, dict):
                                 amt2 = int(r2.data.get("amount", 0) or 0)
                                 if amt2 > 0:
-                                    result.claimed_by[acc.name] = amt2
-                                    result.total_coins += amt2
-                                    self._record_earning(acc.name, room_id, pid, amt2)
+                                    _record_hit(acc.name, amt2)
                                     return
                         exhausted_event.set()
                 except Exception as e:
                     logger.debug("SniperService: خطأ في استلام الحقيبة", bot=acc.name, error=str(e))
 
-            await asyncio.gather(*[_claim_worker(i, acc) for i, acc in enumerate(squad)], return_exceptions=True)
+            await asyncio.gather(*[_claim_worker(i, acc) for i, acc in enumerate(wave_squad)], return_exceptions=True)
 
-        # ── الاستلام المزدوج (Double Receive) ─────────────────────────────────
-        if self.double_recv_enabled and not exhausted_event.is_set() and squad:
+    async def _claim_packet(
+        self,
+        squad: list[AsyncNikoClient],
+        packet: Packet,
+        room_id: str,
+        fetch_time: Optional[float] = None,
+        use_early_split: bool = False,
+    ) -> ClaimResult:
+        """اقتناص حقيبة واحدة وفق بروتوكولها المحدد مع دعم الموجتين المبكرة والطبيعية وحفظ الأرباح."""
+        pid = packet.packet_id
+        self.claimed_ids.add(pid)
+        t_start = time.perf_counter()
+
+        result = ClaimResult(
+            packet_id=pid,
+            room_id=room_id,
+            is_rain=packet.is_rain,
+        )
+
+        exhausted_event = asyncio.Event()
+        rain_clicks_sent: list[tuple[AsyncNikoClient, int]] = []
+        room_used_messages: set[str] = set()
+
+        if use_early_split:
+            _, lead_min, lead_max = self.compute_early_claim_policy(len(squad))
+            early_squad, normal_squad = self._split_early_wave(squad)
+            lead_s = random.uniform(lead_min, lead_max)
+            result.early_lead_s = round(lead_s, 3)
+
+            if early_squad:
+                early_target_open = max(0.0, packet.open_in - lead_s)
+                await self.timer.wait_until_open(early_target_open, fetch_time=fetch_time)
+                logger.info(
+                    "SniperService: انطلاق الموجة المبكرة",
+                    room_id=room_id,
+                    packet_id=pid[:18],
+                    early_bots=len(early_squad),
+                    normal_bots=len(normal_squad),
+                    lead_s=result.early_lead_s,
+                )
+                await self._execute_claim_wave(
+                    early_squad,
+                    packet,
+                    room_id,
+                    result,
+                    exhausted_event,
+                    rain_clicks_sent,
+                    room_used_messages,
+                    is_early_wave=True,
+                    skip_scout_probe=False,
+                )
+
+            if normal_squad and not exhausted_event.is_set():
+                await self.timer.wait_until_open(packet.open_in, fetch_time=fetch_time)
+                await self._execute_claim_wave(
+                    normal_squad,
+                    packet,
+                    room_id,
+                    result,
+                    exhausted_event,
+                    rain_clicks_sent,
+                    room_used_messages,
+                    is_early_wave=False,
+                    skip_scout_probe=bool(early_squad),
+                )
+        else:
+            await self._execute_claim_wave(
+                squad,
+                packet,
+                room_id,
+                result,
+                exhausted_event,
+                rain_clicks_sent,
+                room_used_messages,
+                is_early_wave=False,
+                skip_scout_probe=False,
+            )
+
+        if packet.is_rain:
+            self.total_rain_packets += 1
+            if rain_clicks_sent:
+                asyncio.create_task(
+                    self._background_rain_resolve(rain_clicks_sent, room_id, pid),
+                    name=f"sniper_rain_resolve_{room_id}",
+                )
+
+        # ── الاستلام المزدوج (Double Receive — بعد الصفر فقط) ────────────────
+        if self.double_recv_enabled and not exhausted_event.is_set() and squad and not packet.is_rain:
             primary = squad[0]
             doubled_amt = await self._double_receive(primary, pid, packet.is_message)
             if doubled_amt > 0:
@@ -780,18 +994,18 @@ class SniperService:
 
         result.duration_ms = (time.perf_counter() - t_start) * 1000
 
-        # تحديث الإحصائيات العامة
         self.total_claimed_coins += result.total_coins
         if result.total_coins > 0:
             self.total_claimed_packets += 1
-            if not packet.is_rain:
-                print(f"🎉 [غرفة: {room_id}] نجح الاقتناص: +{result.total_coins:,} Coins (مزدوج: +{result.doubled_coins}) عبر {len(result.claimed_by)} بوت")
 
         logger.info(
             "SniperService: تم اقتناص الحقيبة",
             room_id=room_id,
             packet_id=pid[:18],
             coins=result.total_coins,
+            early_coins=sum(result.early_claimed_by.values()),
+            early_bots=len(result.early_claimed_by),
+            early_lead_s=result.early_lead_s,
             doubled=result.doubled_coins,
             bots_count=len(result.claimed_by),
         )
